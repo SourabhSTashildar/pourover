@@ -1,0 +1,72 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Repository state
+
+This repo is pre-implementation. It has no source code, `package.json` or tests yet. It holds planning documents only, and they are the source of truth for intended design:
+
+- `PROJECT_PLAN.md`: overview of the product, phases and architecture.
+- `_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md`: the phase 1 initiative with its capabilities (`CAP-n`), invariants (`INV-n`), OKRs, done-when checks and dated decisions.
+- `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`: the architecture spine with decisions `AD-1` to `AD-20`, the verified stack and conventions.
+
+If these disagree, the initiative and spine win over `PROJECT_PLAN.md`. Update them when decisions change. There are no build, lint or test commands yet.
+
+`.agents/skills/`, `.claude/skills/`, `_bmad/` and `skills-lock.json` hold installed BMAD-METHOD tooling (`bmad-*` skills and their config). They are tooling, not application code. `_bmad-output/` holds the planning tickets.
+
+## Product shape
+
+An open source, self-hostable certificate issuer, built in two phases:
+
+1. **Phase 1 (this repo's scope):** anyone with an Unstoppable Domains name and a funded wallet self-hosts it and issues certificates signed by their own identity. It includes hardening to a production-ready 1.0 with no known security issues.
+2. **Phase 2 (later, separate initiative):** a hosted service that signs with `sourabhtashildar.u` for people without a domain, for a subscription priced to cover gas. It adds a subscription, not features. Phase 1 builds none of it, but keeps the domain free of a single-global-issuer assumption.
+
+## Planned architecture
+
+Details are in the spine. The shape:
+
+- **Onion architecture** in an npm-workspaces monorepo: `apps/api` (NestJS with the Express adapter, layers `domain`, `application`, `infrastructure`, `presentation`), `apps/web` (Next.js: dashboard and public `/verify/[certId]`), and `packages/credential` (a standalone `verify` library that needs no Nest app or database). Dependencies point inward, and external effects (signer, chain, identity resolver, clock, id generator, authenticator, cache, notifier, repositories) sit behind ports. `dependency-cruiser` enforces this in CI.
+- **One process per container**, all in one compose file: `api` (stateless, scalable), `relayer` (exactly one replica), `web`, `migrator` (one-shot), `postgres`, two Redis instances, and a TLS reverse proxy. No PM2 in containers.
+- **Two Redis instances.** BullMQ needs `noeviction`, and the cache needs `allkeys-lru`. The api and relayer refuse to start if the queue instance is not `noeviction`.
+- **Relayer singleton.** A Redis lock keeps one relayer running, jobs are keyed by certificate id, and each attempt's state (pending, submitted, confirmed, failed, replaced) is recorded before it is sent. This avoids nonce collisions and double attestation.
+- **Operator access.** Dashboard operators sign in with Google through an env allow-list (`OPERATOR_GOOGLE_EMAILS`). REST and MCP callers use scoped API keys, stored only as SHA-256 hashes. There is no Supabase and there are no passwords.
+- **MCP** is served by the api at `/mcp` (Streamable HTTP) with the tools `issue_certificate`, `verify_certificate` and `list_templates`. The tools call the same use cases as REST. There is no quota tool.
+
+## Decisions that are easy to get wrong
+
+- **Revocation is instant.** The revoke call commits the database flag before it returns, and every verify call reads the flag live from Postgres. Never cache a certificate's status, and keep CDN and proxy caching off for `/api/v1/certificates/*/verify` and `/verify/*`. Only the immutable proof facts (signature, attestation, reverse resolution) may be cached.
+- **No personal data on-chain.** The EAS attestation holds only `bytes32 contentHash, bytes32 recipientCommitment, uint64 issuedAt`, and the schema is registered revocable. Changing the schema means registering a new `EAS_SCHEMA_UID`.
+- **Verification has three results:** `valid`, `invalid`, `indeterminate`. An unreachable resolver or RPC is `indeterminate`, never `valid`.
+- **The public verify response is an allow-list.** It never contains `recipient_identifier` or private metadata. A contract test enforces this.
+- **Personal data is erasable.** Recipient name, identifier, lookup hash, salt, signed credential and metadata live only in the `recipient` table. An admin erasure deletes that row and purges its cache entries.
+- **The signed credential is the source of truth,** not the database. The database is an index.
+- **Two chain-library proposals are still unconfirmed:** delegated attestations (AD-7) and viem as the only chain library (AD-8). Do not build the on-chain epic before the user confirms them.
+
+## Data model notes
+
+Plain Postgres. Tables live in schema `app` and migration history in schema `migrations`, managed by `node-pg-migrate` as a one-shot job. The app connects with a data-changes-only role. Primary keys are UUIDv7, generated in the domain and validated with the `uuid` package, never a regex. TypeORM uses decorator-free `EntitySchema`, with `synchronize` off. Avoid raw SQL outside migrations. The plan's old Supabase SQL and Row Level Security policies are gone.
+
+## Engineering standards
+
+- Node.js `>=24.24.0 <25 || >=26.15.1`, with CI on both lines.
+- Test-driven development. Unit coverage is at least 95% on domain and application code. Infrastructure uses integration tests (Testcontainers, and a local Anvil node with EAS deployed). End-to-end tests use Playwright, with Gherkin through `playwright-bdd`.
+- Error codes and English messages are constants in one catalogue, returned as RFC 9457 `application/problem+json`. No string literals at throw sites.
+- JSDoc/TSDoc descriptions on exported symbols, with no type tags.
+- Trunk-based development, Conventional Commits, DCO sign-off, Apache-2.0 licence.
+- CI is the security gate: `osv-scanner`, `gitleaks`, CodeQL, `npm ci --ignore-scripts`, images pinned by digest. Aikido is a maintainer-side extra and is never required of contributors.
+
+## Setup (when scaffolding starts)
+
+Versions are verified in the spine's Stack section. A starting point:
+
+```bash
+nest new apps/api
+npm install @nestjs/typeorm typeorm pg @nestjs/bullmq bullmq ioredis viem @unstoppabledomains/resolution @modelcontextprotocol/sdk openid-client uuid zod pino
+npm install --save-dev node-pg-migrate dependency-cruiser
+```
+
+The first stories must confirm TypeScript 7 works with the NestJS 12 tooling, that the Unstoppable Domains library has a reverse lookup, and that delegated attestations work on Base and Polygon.
+
+## Configuration
+
+Environment variables are listed in `PROJECT_PLAN.md` section 5 (names are proposals). They cover the database and migrator roles, the two Redis URLs, session and lookup secrets, the issuer domain and keys, chain settings (`RPC_URL`, `CHAIN_ID`, `EAS_CONTRACT_ADDRESS`, `EAS_SCHEMA_UID`), `UNSTOPPABLE_API_KEY`, Google sign-in settings, the alert webhook and the bulk CSV limits. Configuration is validated with zod at boot, and the app stops if it is invalid.
