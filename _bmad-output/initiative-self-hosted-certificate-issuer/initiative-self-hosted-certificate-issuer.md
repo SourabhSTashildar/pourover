@@ -33,7 +33,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 | --- | --- | --- | --- |
 | CAP-1 | Off-chain issuance: the operator's wallet signs an EIP-712 credential at no gas cost, and the credential is a self-contained signed document | E01 | — |
 | CAP-2 | On-chain issuance: an EAS attestation holding hashes only, on the operator's chosen chain (Base or Polygon), sent by one sequential relayer with retry and a low-balance webhook alert | E05 | — |
-| CAP-3 | Verification: REST verify endpoint and public `/verify/[certId]` page returning valid, invalid or indeterminate, with minimum-disclosure fields, a chain link and the issuer's domain through reverse resolution | E01, E03, E05 | OKR-3, OKR-4 |
+| CAP-3 | Verification: REST verify endpoint and public `/verify/[certId]` page returning valid, invalid or indeterminate, with minimum-disclosure fields, a chain link and the issuer's domain through reverse resolution, or through a record of past issuer identities after a key or domain change | E01, E03, E04, E05 | OKR-3, OKR-4 |
 | CAP-4 | Operator dashboard: issue single and CSV bulk certificates (up to 500 rows), manage templates with uploaded badge images, revoke and erase | E04, E06, E07, E11 | OKR-5 |
 | CAP-5 | MCP server: the operator's own AI agents issue and verify certificates and list templates, with scoped keys | E08 | — |
 | CAP-6 | Self-host deployment: one-command stack with Postgres and Redis, env-driven configuration, and a setup guide for the DNS hostname and HTTPS, domain reverse resolution, EAS schema and wallet funding | E09 | OKR-2 |
@@ -49,7 +49,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - **INV-2 — Credential storage:** The system shall store only a one-way hash of each API key.
 - **INV-3 — Authenticated issuance:** IF an issue request lacks valid operator credentials, THEN the system shall reject it before any signing or transaction.
 - **INV-4 — Sequential nonces:** The relayer shall submit on-chain transactions one at a time, in nonce order.
-- **INV-5 — Issuer proof:** IF the signing address does not reverse-resolve to the configured domain, THEN verification shall report the certificate as invalid.
+- **INV-5 — Issuer proof:** IF a certificate's signing address and domain are neither the active issuer identity, proven by live reverse resolution, nor a past identity still trusted when the certificate was recorded, THEN verification shall report the certificate as invalid.
 - **INV-6 — Standalone:** The self-hosted system shall make no call to any service operated by the project maintainers.
 - **INV-7 — Unknown is not valid:** IF the domain resolver or the chain RPC is unreachable, THEN verification shall report indeterminate, never valid.
 - **INV-8 — Instant revocation:** WHEN an admin revokes a certificate, the api shall report it as revoked on every later verify request.
@@ -61,7 +61,8 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - A clean checkout on a fresh AWS EC2 server, following only the README, reaches a running stack (API, dashboard, Postgres, Redis) with the operator's own wallet and domain, and an allow-listed Google account or the admin key signs in (CAP-6, CAP-10, INV-6).
 - One off-chain and one on-chain certificate each issue and verify as signed by the operator's domain through the REST API, the dashboard and MCP Inspector, the standalone package validates the off-chain credential offline, and a CSV of up to 500 valid rows issues one certificate per row (CAP-1 to CAP-5, CAP-9, INV-5).
 - The verify page marks an altered certificate invalid, marks a certificate indeterminate while the resolver is unreachable, shows an on-chain certificate's chain link, and exposes no recipient identifier (CAP-3, INV-5, INV-7, INV-10).
-- After a revoke returns, the next verify call reports the certificate as revoked for both modes, and after an erase no personal data of that recipient remains in the database or cache (CAP-8, CAP-11, INV-8).
+- After a revoke returns, the next verify call reports the certificate as revoked for both modes, and after an erase no personal data of that recipient remains in the database or cache and the certificate still verifies (CAP-8, CAP-11, INV-8).
+- After a recorded key change an older certificate stays valid, and after a key is marked compromised a certificate recorded since the leak is invalid (CAP-3, INV-5).
 - No on-chain attestation holds personal data, shown by decoding one attestation per supported chain (CAP-2, INV-9).
 - Before v1.0.0, the reference-stack runs meet at least the Passable band for warm verify, cold verify and bulk issue (CAP-3, CAP-4, OKR-3, OKR-4, OKR-5).
 - The repository is public under Apache-2.0 with a README and a tagged v1.0.0 that includes all eleven epics. The phase 2 go decision needs OKR-1 and OKR-2 both at Good and no open critical or high security finding (CAP-7, OKR-1, OKR-2).
@@ -80,7 +81,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 
 - plan — `PROJECT_PLAN.md`, sections 1–6 and 8 (architecture, setup, schema, backend, MCP, roadmap)
 - plan — `PROJECT_PLAN.md`, section 7 (tiers and unit economics; phase 2 only)
-- arch-spine — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, section Invariants and decisions (AD-1 to AD-20)
+- arch-spine — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, section Invariants and decisions (AD-1 to AD-21)
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md`, sections OKRs, Journeys, Epic map (E01 to E11), Deferred decisions and risks
 
 ## Notes
@@ -107,6 +108,11 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-25 — The PRD is the source of truth for product requirements, and the spine for technical decisions. `PROJECT_PLAN.md` is the original input, kept for history (user).
 - Decision: 2026-12-25 — Release checks spend no real funds on gas. The on-chain certificate in each release check uses a public testnet (spine AD-16), decided by the user.
 - Decision: 2026-12-25 — The reference stack for OKR-3 to OKR-5 is the release-check EC2 server, always at one fixed instance size, decided by the user.
+- Decision: 2026-12-25 — The operator signs a document that holds a salted fingerprint of the recipient's data, not the data itself. That document, its hash, the signature and the signing address stay on the certificate row after erasure (spine AD-2 and AD-3, closes PRD OQ-12), decided by the user.
+- Decision: 2026-12-25 — Erasure does not change the verify result, off-chain or on-chain. A credential file the recipient kept still validates (spine AD-19), decided by the user.
+- Decision: 2026-12-25 — Each certificate stores its domain and signing address and is checked against a list of issuer identities. A recorded key or domain change keeps older certificates valid, and an unrecorded one makes them invalid. The list is in 1.0, with command-line steps in E04 (spine AD-21, closes PRD OQ-13), decided by the user.
+- Decision: 2026-12-25 — After a key leak, certificates recorded before the leak stay valid with a warning, and later ones are invalid and reissued. The recorded time decides, never the date in the certificate (spine AD-21), decided by the user.
+- Decision: 2026-12-25 — INV-5 is reworded to cover past issuer identities, approved by the user.
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
@@ -114,8 +120,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Assumption: E01 fixes the certificate state names, and E04 and E05 reuse them.
 - Assumption: Whichever of E05, E06 and E08 lands last connects on-chain issuance to the dashboard and MCP.
 - Open question: Confirm delegated attestations (spine AD-7)? Owner: the user, before E05 starts.
-- Open question: Which non-personal proof data stays on the certificate row after erasure deletes the signed credential? Owner: Winston with E01, before the first issuance story.
-- Open question: What does verify report for older certificates after the operator changes signing key or domain? Owner: Winston with E01, before the first issuance story.
+- Open question: How does the relayer revoke an attestation made with a retired key, and what happens to on-chain jobs still queued when a key is retired? Owner: E05, before the on-chain revoke story.
 - Open question: What does verify report for an on-chain certificate the relayer has not confirmed? Owner: E05 with E03, before the verify story.
 - Open question: Which EC2 instance size, test data and load-test tool do the OKR-3 to OKR-5 measurements use? Owner: E09, before the first release candidate.
 - Open question: Does MCP expose a revoke tool? Owner: E08.

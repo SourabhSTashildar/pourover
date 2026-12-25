@@ -2,7 +2,7 @@
 title: "PRD: Self-hosted open source certificate issuer (MVP)"
 template: prd
 label: "Initiative PRD"
-version: 1.5.0
+version: 1.6.0
 status: final
 created: 2026-12-20
 updated: 2026-12-25
@@ -103,13 +103,13 @@ On-chain confirmation time depends on the chain, so no key result covers it. INV
 
 ## Invariants
 
-Carried from [the initiative](../initiative-self-hosted-certificate-issuer.md#invariants). No new invariant came out of this PRD's product calls.
+Carried from [the initiative](../initiative-self-hosted-certificate-issuer.md#invariants). No new invariant came out of this PRD's product calls. The user approved new wording for INV-5 on 2026-12-25.
 
 - **INV-1 — Key secrecy:** The system shall never write the signing private key to logs, API responses or the database.
 - **INV-2 — Credential storage:** The system shall store only a one-way hash of each API key.
 - **INV-3 — Authenticated issuance:** IF an issue request lacks valid operator credentials, THEN the system shall reject it before any signing or transaction.
 - **INV-4 — Sequential nonces:** The relayer shall submit on-chain transactions one at a time, in nonce order.
-- **INV-5 — Issuer proof:** IF the signing address does not reverse-resolve to the configured domain, THEN verification shall report the certificate as invalid.
+- **INV-5 — Issuer proof:** IF a certificate's signing address and domain are neither the active issuer identity, proven by live reverse resolution, nor a past identity still trusted when the certificate was recorded, THEN verification shall report the certificate as invalid.
 - **INV-6 — Standalone:** The self-hosted system shall make no call to any service operated by the project maintainers.
 - **INV-7 — Unknown is not valid:** IF the domain resolver or the chain RPC is unreachable, THEN verification shall report indeterminate, never valid.
 - **INV-8 — Instant revocation:** WHEN an admin revokes a certificate, the api shall report it as revoked on every later verify request.
@@ -121,11 +121,11 @@ Carried from [the initiative](../initiative-self-hosted-certificate-issuer.md#in
 | Noun | What it is | States | Record held by |
 | --- | --- | --- | --- |
 | Certificate | One issued certificate, off-chain or on-chain | queued (on-chain, awaiting relayer), issued, revoked [ASSUMPTION: E01 fixes the names, E04 and E05 reuse them] | Postgres |
-| Credential | The signed EIP-712 document, with a version. It is the source of truth | immutable | Postgres `recipient` row, and the recipient's file |
+| Credential | A signed EIP-712 document with a version and no personal data, plus the personal part it commits to. It is the source of truth | immutable | Postgres `certificate` row (signed document) and `recipient` row (personal part), and the recipient's file (both) |
 | Recipient | The person's name, identifier, lookup hash, salt and metadata | present, erased | Postgres `recipient` row |
 | Template | Name, title, description, badge image and default public metadata | active | Postgres |
 | Badge image | An uploaded PNG, JPEG or WebP, stored by content hash | immutable | Postgres |
-| Issuer identity | The operator's domain and its signing address | configured | Environment, and Unstoppable Domains |
+| Issuer identity | The operator's domain and its signing address. Past ones stay on record | active, retired, compromised | Postgres, the environment (active one) and Unstoppable Domains |
 | Attestation | The EAS record of hashes only, with its attempt history (ChainTx) | pending, submitted, confirmed, failed, replaced | Chain, and Postgres |
 | API key | A scoped key (`read`, `issue`, `revoke`, `admin`), stored as a hash | active, revoked | Postgres |
 | Operator | An allow-listed Google account | allowed, removed | Environment allow-list, and Postgres |
@@ -134,6 +134,7 @@ Carried from [the initiative](../initiative-self-hosted-certificate-issuer.md#in
 
 ```mermaid
 erDiagram
+  ISSUER_IDENTITY ||--o{ CERTIFICATE : "signs"
   CERTIFICATE ||--|| RECIPIENT : "personal data of"
   CERTIFICATE }o--o| TEMPLATE : "issued from"
   TEMPLATE }o--o| BADGE_IMAGE : "shows"
@@ -195,6 +196,7 @@ flowchart LR
 | An admin revokes a certificate, and the next verify call reports revoked | E04 |
 | An on-chain certificate also gets an EAS revoke | E05 |
 | A recipient asks for deletion, and an admin erases their personal data | E11 |
+| The operator changes key or domain, or a key leaks, and records it so that older certificates keep the right result | E04 |
 
 **UJ-4 — A company developer wires an internal system or an AI agent to the issuer.**
 
@@ -210,7 +212,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | CAP-1 | Off-chain issuance | E01 | — |
 | CAP-2 | On-chain issuance | E05 | — |
-| CAP-3 | Verification: REST and public page | E01, E03, E05 (chain link) | OKR-3, OKR-4 |
+| CAP-3 | Verification: REST and public page | E01, E03, E04 (past issuer identities), E05 (chain link) | OKR-3, OKR-4 |
 | CAP-4 | Operator dashboard: templates, single and bulk issuance, revoke, erase | E04 (revoke), E06, E07, E11 (erase) | OKR-5 |
 | CAP-5 | MCP server | E08 | — |
 | CAP-6 | Self-host deployment | E09 | OKR-2 |
@@ -228,7 +230,7 @@ Take E01 first. It is the riskiest path: sign a credential, verify it, and prove
 flowchart LR
   E01["E01 sign and verify"] --> E02["E02 access"]
   E01 --> E03["E03 verify page"]
-  E02 --> E04["E04 revocation"]
+  E02 --> E04["E04 revocation and past identities"]
   E03 --> E04
   E04 --> E05["E05 on-chain"]
   E02 --> E06["E06 templates"]
@@ -249,6 +251,10 @@ flowchart LR
 ### E01: Sign and verify one credential
 Owns CAP-1, CAP-9, the REST part of CAP-3 and the bootstrap admin key of CAP-10. An operator with a domain and a wallet issues one off-chain certificate through the REST API and verifies it as signed by their domain. A developer validates the credential file offline with the standalone package. Check: the certificate verifies as valid, an altered one is invalid, and an unreachable resolver gives indeterminate. Moves OKR-4. Needs nothing.
 
+Saved for this epic:
+- The operator signs a document that holds no personal data, only a salted fingerprint of it. The certificate record keeps that document and its signature from the first issuance, so the proof survives erasure (spine AD-2 and AD-3).
+- Each certificate stores the domain and signing address it was issued with, and the issuer identity list starts with the active one (spine AD-21).
+
 ### E02: Operator access
 Owns CAP-10. An allow-listed Google account signs in to the dashboard, any other account is refused, and an operator creates, views and revokes scoped API keys. Check: a key shows once, and a revoked key is rejected at the next call. Needs E01.
 
@@ -258,8 +264,11 @@ Owns the page part of CAP-3. Anyone opens `/verify/[certId]` and reads the three
 Saved for this epic:
 - A print-friendly layout, with no server-rendered PDF or PNG in 1.0.
 
-### E04: Revocation
-Owns CAP-8 for off-chain certificates and the revoke action of CAP-4. An admin revokes a certificate in the dashboard or the API, and every later verify call reports revoked. Check: after the revoke returns, the next verify call reports revoked and nothing cached contradicts it. Needs E01, E02 and E03.
+### E04: Revocation and past issuer identities
+Owns CAP-8 for off-chain certificates, the revoke action of CAP-4 and the past issuer identities of CAP-3. An admin revokes a certificate in the dashboard or the API, and every later verify call reports revoked. Check: after the revoke returns, the next verify call reports revoked and nothing cached contradicts it. After a recorded key change, an older certificate stays valid. After a key is marked compromised, a certificate recorded since the leak is invalid. Needs E01, E02 and E03.
+
+Saved for this epic:
+- Two command-line steps, one to retire an issuer identity and one to mark it compromised, with no dashboard screen in 1.0. Results for each case are in spine AD-21.
 
 ### E05: On-chain issuance
 Owns CAP-2, the on-chain part of CAP-8 and the chain link of CAP-3. The operator issues a certificate that becomes an EAS attestation of hashes only, on Base or Polygon, sent by one sequential relayer with retry. A revoke also sends an EAS revoke. The relayer sends a low-balance webhook. Check: decoding one attestation per chain shows no personal data, and a relayer killed mid-job does not attest twice. Needs E01 and E04. Gated by the user confirming AD-7 (OQ-1). The dashboard and MCP must also issue on-chain (initiative, Done when). [ASSUMPTION: whichever of E05, E06 and E08 lands last connects them.]
@@ -279,13 +288,13 @@ Owns the bulk part of CAP-4. An operator uploads a CSV of up to 500 rows and 512
 Owns CAP-5. An operator's AI agent issues and verifies certificates and lists templates through `/mcp`, with a scoped key. Check: MCP Inspector completes each tool call, and a key without `issue` is refused. Needs E02 and E06.
 
 ### E09: Self-host stack and guide
-Owns CAP-6. A clean checkout, following only the README, reaches a running stack with the operator's own wallet and domain. The guide covers the DNS hostname and HTTPS, reverse resolution, the EAS schema, wallet funding and backups. The compose stack on a Docker host is the only supported deployment. Check: that run, on a fresh AWS EC2 server, before each release. The run issues and verifies one off-chain certificate and one on-chain certificate on a public testnet, and measures OKR-3 to OKR-5. Moves OKR-2. Needs E01 to E06.
+Owns CAP-6. A clean checkout, following only the README, reaches a running stack with the operator's own wallet and domain. The guide covers the DNS hostname and HTTPS, reverse resolution, the EAS schema, wallet funding, backups, and changing or losing a signing key or domain. It says to keep retired keys offline, and that a leaked key can also cost the operator the domain if the same wallet owns it. The compose stack on a Docker host is the only supported deployment. Check: that run, on a fresh AWS EC2 server, before each release. The run issues and verifies one off-chain certificate and one on-chain certificate on a public testnet, and measures OKR-3 to OKR-5. Moves OKR-2. Needs E01 to E06.
 
 ### E10: Open source readiness and hardening to 1.0
 Owns CAP-7. The repository goes public under Apache-2.0 with a README, contributing and security policies, DCO sign-off, signed releases with an SBOM, and a tagged v1.0.0. Hardening leaves no known critical or high finding. Moves OKR-1 and OKR-2. Needs all other epics.
 
 ### E11: Recipient data erasure
-Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's personal data and its cached copies, and verify then shows the fixed text "recipient details erased". Check: after an erase, no personal data of that recipient remains in the database or cache. Needs E01, E02 and E03.
+Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's personal data and its cached copies, and verify then shows the fixed text "recipient details erased". Erasure does not change the result: a valid certificate stays valid, with a notice that the page no longer shows who holds it. Check: after an erase, no personal data of that recipient remains in the database or cache, and the certificate still verifies. Needs E01, E02 and E03.
 
 ## Deferred decisions and risks
 
@@ -301,16 +310,24 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | OQ-9 **Verify limits** | Rate limits and the TTLs of cached proof facts | E03 | The verify story |
 | OQ-10 **Screens and columns** | Dashboard screens and CSV column layout | Sally, with E06 and E07 | Epic inception |
 | OQ-11 **Queued result** | What verify reports for an on-chain certificate that the relayer has not confirmed yet | E05, with E03 | The verify story |
-| OQ-12 **Proof after erasure** | Erasure deletes the signed credential, but verify must still show proof. Which non-personal proof data stays on the certificate row? | Winston, with E01 | Before the first issuance story |
-| OQ-13 **Key or domain change** | What verify reports for older certificates after the operator changes signing key or domain (INV-5 checks the configured domain) | Winston, with E01 | Before the first issuance story |
+| OQ-14 **Retired keys on the chain** | Only the key that made an attestation can revoke it. How the relayer revokes one made with a retired key, and what happens to on-chain jobs still queued when a key is retired | E05 | The on-chain revoke story |
+
+**Closed.** Ids are not reused.
+
+| ID | Answer | Decided |
+| --- | --- | --- |
+| OQ-2 **Node floors** | Confirmed (spine AD-18) | The user, 2026-12-25 |
+| OQ-12 **Proof after erasure** | The signed document, its hash, the signature and the signing address stay on the certificate. None of it holds personal data or lets anyone test guessed names. The result stays valid, and a file the recipient kept still validates (spine AD-2, AD-3 and AD-19) | The user, 2026-12-25 |
+| OQ-13 **Key or domain change** | Certificates are checked against a list of issuer identities. A recorded change keeps older certificates valid. After a leak, only certificates recorded before it stay valid (INV-5, spine AD-21) | The user, 2026-12-25 |
 
 **Risks to the whole.**
 
 | Risk | What is done |
 | --- | --- |
-| A leaked signing key lets an attacker issue as the operator | INV-1 and scoped keys now. AD-7 (a separate gas wallet) and a KMS signer are proposed or deferred |
+| A leaked signing key lets an attacker issue as the operator, revoke genuine on-chain certificates, and take the domain if the same wallet owns it | INV-1 and scoped keys now. The operator marks the key compromised, and certificates recorded since the leak turn invalid (spine AD-21). AD-7 (a separate gas wallet) and a KMS signer are proposed or deferred |
 | The Unstoppable Domains library may lack a reverse lookup | E01's first story checks it. The fallback is its REST API behind the `IdentityResolver` port |
 | TypeScript 7 may not work with the NestJS 12 tooling | The scaffold story checks it and falls back to an older line |
 | Delegated attestations may not work on Base or Polygon | E05's first story proves it on a local node before the epic builds on it |
 | A company deploys behind a firewall, and verify cannot reach Unstoppable Domains or the RPC | Verify reports indeterminate (INV-7). The guide lists the outbound hosts the stack needs |
-| A signed credential file already in a recipient's hands survives erasure | The docs state it. The erase tool covers only the operator's database and cache |
+| After a key or domain change, verifiers rely on the operator's record that the old link was once proven | The verify result says the key is retired or compromised. Recorded proof is the only option, because Unstoppable Domains wipes the old link |
+| A signed credential file already in a recipient's hands survives erasure, and still validates | The docs state it. The erase tool covers only the operator's database and cache |
