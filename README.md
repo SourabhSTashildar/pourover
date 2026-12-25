@@ -147,7 +147,7 @@ The design commits to these rules:
 - The public verify page never shows a recipient's identifier or private metadata.
 - A self-hosted server makes no calls to any service run by the maintainers.
 
-**Reporting a vulnerability.** Please do not post vulnerability details in a public issue. A private reporting channel is not set up yet. Until it is, open an issue that only asks for a private contact.
+**Reporting a vulnerability.** Please do not post vulnerability details in a public issue. [Report it privately](https://github.com/SourabhSTashildar/pourover/security/advisories/new) through GitHub instead.
 
 **Your responsibilities as an operator.** If you run Pourover, you are the data controller for the recipient data you hold. The project provides tools and guidance, and nothing in it is legal advice.
 
