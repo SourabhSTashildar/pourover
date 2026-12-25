@@ -458,4 +458,4 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 
 - **Confirm AD-7.** Delegated attestations are a proposal, and the user may overrule them. Needed before the CAP-2 epic. (The user confirmed AD-8, viem only, on 2026-12-25.)
 - **Retired keys on the chain.** How does the relayer revoke an attestation made with a retired key, and what happens to on-chain jobs still queued when a key is retired? Owner: the CAP-2 epic (E05), before its revoke story.
-- **Operator legal obligations.** AD-19 assumes the operator is the data controller and that the project gives tooling, not legal advice. The README and docs need a plain statement to that effect. Owner: the user.
+- **Operator legal obligations (closed).** AD-19 assumes the operator is the data controller and that the project gives tooling, not legal advice. The README says so, in wording the user approved on 2026-12-25. The self-host docs repeat it when they are written.

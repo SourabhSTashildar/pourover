@@ -301,7 +301,6 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | ID | Question | Owner | Needed by |
 | --- | --- | --- | --- |
 | OQ-1 **Chain layer** | Confirm delegated attestations (spine AD-7). The user confirmed viem as the only chain library (AD-8) on 2026-12-25 | The user | Before E05 starts |
-| OQ-3 **Legal statement** | The README must say the operator is the data controller and the project gives no legal advice | The user | E10 |
 | OQ-4 **MCP revoke tool** | Does MCP expose a revoke tool? | E08 | E08 |
 | OQ-5 **Reference stack** | Which EC2 instance size, test data and load-test tool the OKR-3 to OKR-5 measurements use. The user chose the release-check EC2 server on 2026-12-25 | E09 | Before the first release candidate |
 | OQ-6 **Credential fields** | The typed-data field list and version rules | E01 | Before the first issuance story |
@@ -317,6 +316,7 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | ID | Answer | Decided |
 | --- | --- | --- |
 | OQ-2 **Node floors** | Confirmed (spine AD-18) | The user, 2026-12-25 |
+| OQ-3 **Legal statement** | The README says the operator is the data controller for the recipient data they hold, and that nothing in the project is legal advice. The user approved the wording | The user, 2026-12-25 |
 | OQ-12 **Proof after erasure** | The signed document, its hash, the signature and the signing address stay on the certificate. None of it holds personal data or lets anyone test guessed names. The result stays valid, and a file the recipient kept still validates (spine AD-2, AD-3 and AD-19) | The user, 2026-12-25 |
 | OQ-13 **Key or domain change** | Certificates are checked against a list of issuer identities. A recorded change keeps older certificates valid. After a leak, only certificates recorded before it stay valid (INV-5, spine AD-21) | The user, 2026-12-25 |
 
