@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 This repo is pre-implementation. It has no source code, `package.json` or tests yet. It holds planning documents only, and they define the intended design:
 
 - `_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md`: the PRD, and the source of truth for product requirements: scope, OKRs, journeys and the epic map (E01 to E11).
-- `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`: the architecture spine, and the source of truth for technical decisions: `AD-1` to `AD-20`, the verified stack and conventions.
+- `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`: the architecture spine, and the source of truth for technical decisions: `AD-1` to `AD-21`, the verified stack and conventions.
 - `_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md`: the phase 1 initiative ticket with its capabilities (`CAP-n`), invariants (`INV-n`), done-when checks and dated decisions. It follows the PRD and spine.
 - `PROJECT_PLAN.md`: the original requirement, kept for history. It is not a source of truth, and new decisions do not go there.
 
@@ -35,12 +35,14 @@ Details are in the spine. The shape:
 
 ## Decisions that are easy to get wrong
 
-- **Revocation is instant.** The revoke call commits the database flag before it returns, and every verify call reads the flag live from Postgres. Never cache a certificate's status, and keep CDN and proxy caching off for `/api/v1/certificates/*/verify` and `/verify/*`. Only the immutable proof facts (signature, attestation, reverse resolution) may be cached.
+- **Revocation is instant.** The revoke call commits the database flag before it returns, and every verify call reads the flag live from Postgres. Never cache a certificate's status, and keep CDN and proxy caching off for `/api/v1/certificates/*/verify` and `/verify/*`. Only the proof facts (signature, attestation, reverse resolution) may be cached. Reverse resolution can change, so it has a TTL and is purged on any issuer identity change. Never cache an issuer identity's status.
 - **No personal data on-chain.** The EAS attestation holds only `bytes32 contentHash, bytes32 recipientCommitment, uint64 issuedAt`, and the schema is registered revocable. Changing the schema means registering a new `EAS_SCHEMA_UID`.
 - **Verification has three results:** `valid`, `invalid`, `indeterminate`. An unreachable resolver or RPC is `indeterminate`, never `valid`.
 - **The public verify response is an allow-list.** It never contains `recipient_identifier` or private metadata. A contract test enforces this.
-- **Personal data is erasable.** Recipient name, identifier, lookup hash, salt, signed credential and metadata live only in the `recipient` table. An admin erasure deletes that row and purges its cache entries.
+- **Personal data is erasable.** Recipient name, identifier, lookup hash, salt and metadata live only in the `recipient` table. An admin erasure deletes that row and purges its cache entries. It does not change the verify result.
+- **Sign a commitment, never the personal data** (AD-2, AD-3). The signed document holds only a salted `recipientCommitment`. The document, its hash, the signature and the signing address live on the `certificate` row and survive erasure. Never log, cache or publish the salt. The credential file is the signed document plus the personal part.
 - **The signed credential is the source of truth,** not the database. The database is an index.
+- **Check the issuer against the identity list, not the current configuration** (INV-5, AD-21). The active identity is checked by live reverse resolution. A retired or compromised one passes only if the certificate's recorded time (database time, or EAS attestation time on-chain) is before its trusted-until time. Never use the issue date in the document for this.
 - **viem is the only chain library** (AD-8, confirmed 2026-12-25). Do not add ethers or `eas-sdk`. **Delegated attestations (AD-7) are still unconfirmed:** do not build the on-chain epic before the user confirms them.
 
 ## Data model notes
