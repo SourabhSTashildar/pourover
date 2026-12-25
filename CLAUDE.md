@@ -4,13 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository state
 
-This repo is pre-implementation. It has no source code, `package.json` or tests yet. It holds planning documents only, and they are the source of truth for intended design:
+This repo is pre-implementation. It has no source code, `package.json` or tests yet. It holds planning documents only, and they define the intended design:
 
-- `PROJECT_PLAN.md`: overview of the product, phases and architecture.
-- `_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md`: the phase 1 initiative with its capabilities (`CAP-n`), invariants (`INV-n`), OKRs, done-when checks and dated decisions.
-- `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`: the architecture spine with decisions `AD-1` to `AD-20`, the verified stack and conventions.
+- `_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md`: the PRD, and the source of truth for product requirements: scope, OKRs, journeys and the epic map (E01 to E11).
+- `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`: the architecture spine, and the source of truth for technical decisions: `AD-1` to `AD-20`, the verified stack and conventions.
+- `_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md`: the phase 1 initiative ticket with its capabilities (`CAP-n`), invariants (`INV-n`), done-when checks and dated decisions. It follows the PRD and spine.
+- `PROJECT_PLAN.md`: the original requirement, kept for history. It is not a source of truth, and new decisions do not go there.
 
-If these disagree, the initiative and spine win over `PROJECT_PLAN.md`. Update them when decisions change. There are no build, lint or test commands yet.
+If these disagree, the PRD wins on what is built and the spine wins on how. Update the PRD, spine and initiative when decisions change. There are no build, lint or test commands yet.
 
 `.agents/skills/`, `.claude/skills/`, `_bmad/` and `skills-lock.json` hold installed BMAD-METHOD tooling (`bmad-*` skills and their config). They are tooling, not application code. `_bmad-output/` holds the planning tickets.
 
@@ -26,7 +27,7 @@ An open source, self-hostable certificate issuer, built in two phases:
 Details are in the spine. The shape:
 
 - **Onion architecture** in an npm-workspaces monorepo: `apps/api` (NestJS with the Express adapter, layers `domain`, `application`, `infrastructure`, `presentation`), `apps/web` (Next.js: dashboard and public `/verify/[certId]`), and `packages/credential` (a standalone `verify` library that needs no Nest app or database). Dependencies point inward, and external effects (signer, chain, identity resolver, clock, id generator, authenticator, cache, notifier, repositories) sit behind ports. `dependency-cruiser` enforces this in CI.
-- **One process per container**, all in one compose file: `api` (stateless, scalable), `relayer` (exactly one replica), `web`, `migrator` (one-shot), `postgres`, two Redis instances, and a TLS reverse proxy. No PM2 in containers.
+- **One process per container**, all in one compose file: `api` (stateless, scalable), `relayer` (exactly one replica), `web`, `migrator` (one-shot), `postgres`, two Redis instances, and Caddy as the TLS reverse proxy. No PM2 in containers. This compose stack on a Docker host is the only supported deployment: add no Amplify, Vercel, Supabase, ECS or Kubernetes deployment. Each release is checked on a fresh EC2 server.
 - **Two Redis instances.** BullMQ needs `noeviction`, and the cache needs `allkeys-lru`. The api and relayer refuse to start if the queue instance is not `noeviction`.
 - **Relayer singleton.** A Redis lock keeps one relayer running, jobs are keyed by certificate id, and each attempt's state (pending, submitted, confirmed, failed, replaced) is recorded before it is sent. This avoids nonce collisions and double attestation.
 - **Operator access.** Dashboard operators sign in with Google through an env allow-list (`OPERATOR_GOOGLE_EMAILS`). REST and MCP callers use scoped API keys, stored only as SHA-256 hashes. There is no Supabase and there are no passwords.
@@ -40,7 +41,7 @@ Details are in the spine. The shape:
 - **The public verify response is an allow-list.** It never contains `recipient_identifier` or private metadata. A contract test enforces this.
 - **Personal data is erasable.** Recipient name, identifier, lookup hash, salt, signed credential and metadata live only in the `recipient` table. An admin erasure deletes that row and purges its cache entries.
 - **The signed credential is the source of truth,** not the database. The database is an index.
-- **Two chain-library proposals are still unconfirmed:** delegated attestations (AD-7) and viem as the only chain library (AD-8). Do not build the on-chain epic before the user confirms them.
+- **viem is the only chain library** (AD-8, confirmed 2026-12-25). Do not add ethers or `eas-sdk`. **Delegated attestations (AD-7) are still unconfirmed:** do not build the on-chain epic before the user confirms them.
 
 ## Data model notes
 
@@ -69,4 +70,4 @@ The first stories must confirm TypeScript 7 works with the NestJS 12 tooling, th
 
 ## Configuration
 
-Environment variables are listed in `PROJECT_PLAN.md` section 5 (names are proposals). They cover the database and migrator roles, the two Redis URLs, session and lookup secrets, the issuer domain and keys, chain settings (`RPC_URL`, `CHAIN_ID`, `EAS_CONTRACT_ADDRESS`, `EAS_SCHEMA_UID`), `UNSTOPPABLE_API_KEY`, Google sign-in settings, the alert webhook and the bulk CSV limits. Configuration is validated with zod at boot, and the app stops if it is invalid.
+Environment variables are listed in `PROJECT_PLAN.md` section 5 (names are proposals, until `.env.example` replaces them). They cover the database and migrator roles, the two Redis URLs, session and lookup secrets, the issuer domain and keys, chain settings (`RPC_URL`, `CHAIN_ID`, `EAS_CONTRACT_ADDRESS`, `EAS_SCHEMA_UID`), `UNSTOPPABLE_API_KEY`, Google sign-in settings, the alert webhook and the bulk CSV limits. Configuration is validated with zod at boot, and the app stops if it is invalid.

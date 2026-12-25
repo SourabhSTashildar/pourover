@@ -5,7 +5,7 @@ label: "Architecture Spine"
 version: 1.0.0
 status: final
 created: 2026-12-20
-updated: 2026-12-20
+updated: 2026-12-25
 sources:
   - ../initiative-self-hosted-certificate-issuer.md
   - ../../../PROJECT_PLAN.md
@@ -29,7 +29,7 @@ sources:
 
 ## Context and inherited invariants
 
-Driving ticket: [the MVP initiative](../initiative-self-hosted-certificate-issuer.md). Source blueprint: [PROJECT_PLAN.md](../../../PROJECT_PLAN.md), whose SaaS shape (Supabase, plan tiers, Vercel and Railway hosting) this spine supersedes wherever they conflict. The repo holds no code, so nothing is ratified from a codebase.
+Driving ticket: [the MVP initiative](../initiative-self-hosted-certificate-issuer.md). Product requirements: [the PRD](../prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md), which leads on what is built, while this spine leads on how. Original input: [PROJECT_PLAN.md](../../../PROJECT_PLAN.md), whose SaaS shape (Supabase, plan tiers, Vercel and Railway hosting) this spine supersedes wherever they conflict. The repo holds no code, so nothing is ratified from a codebase.
 
 Stakes: public launch of a security-sensitive open source project (it holds a signing key and a funded wallet). Phase 2, a hosted signing identity sold by subscription, is a separate later initiative. The domain model must not rule it out, and the MVP builds none of it.
 
@@ -59,7 +59,7 @@ Stakes: public launch of a security-sensitive open source project (it holds a si
 - Decided by the user's delegation on 2026-12-20, and recorded here for Sofia: no issuance cap in the MVP (phase 2 revisits it), badge images as uploads (AD-20), bulk CSV limits of 500 rows and 512 KB (conventions), the recipient erasure policy (AD-19), the Google allow-list in the environment only (AD-9), and the generic low-balance webhook (conventions).
 - Google login for dashboard operators (AD-9, decided by the user on 2026-12-20). This overrides the ticket's assumption that the dashboard signs in with the API key alone, and its non-goal of "multi-user accounts". The deployment still has one issuer identity and no organisations.
 - The OKR bounds above, Apache-2.0 with a DCO sign-off, and the Phase 2 wording (a paid signing identity, no feature gating).
-- `PROJECT_PLAN.md` and `CLAUDE.md` still describe feature-gated tiers and a Supabase stack, and need rewriting.
+- `PROJECT_PLAN.md` and `CLAUDE.md` once described feature-gated tiers and a Supabase stack. Both have since been rewritten to match this spine.
 - The EAS schema in the plan puts the recipient's name and email on-chain in plaintext. AD-3 replaces it. No schema is registered yet, so the change costs nothing.
 
 ## Design paradigm and boundaries
@@ -154,7 +154,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 - **Rule:** The identity key signs an EIP-712 delegated attestation. A separate gas wallet submits it, so the attester is the identity address. Reverse resolution (INV-5) applies to the identity address. A `Signer` port has an environment-key adapter now and a KMS adapter after the MVP.
 - **Why:** A leaked gas wallet cannot impersonate the issuer, and phase 2's platform signer fits the same flow. Cost: a second wallet and a second signature flow. First story to prove it on Base and Polygon with a local node (AD-16). [ASSUMPTION: the EAS contracts on both chains support delegated attestation; verify in that story.]
 
-### AD-8 — viem is the only chain library [PROPOSED]
+### AD-8 — viem is the only chain library [ADOPTED]
 - **Binds:** CAP-1, CAP-2, CAP-3
 - **Prevents:** two web3 stacks and a larger supply-chain surface.
 - **Rule:** All signing, contract calls and ABI encoding use viem behind `ChainClient`. The runtime does not depend on `@ethereum-attestation-service/eas-sdk`. A small EAS ABI wrapper is ours.
@@ -199,8 +199,8 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-14 — Process and container topology [ADOPTED]
 - **Binds:** all
 - **Prevents:** a process manager multiplying the relayer, and unrepeatable self-host setups.
-- **Rule:** Services are `api` (stateless, scalable), `relayer` (one replica, AD-6), `web`, `migrator` (one-shot), `postgres`, two Redis, and a TLS reverse proxy, all in one compose file. Each container runs one process. On `SIGTERM` it finishes in-flight work, then exits. There is no PM2 in containers. A PM2 file may appear in the docs for bare-metal use.
-- **Why:** The orchestrator already restarts and scales processes, and PM2 cluster mode would break nonce order.
+- **Rule:** Services are `api` (stateless, scalable), `relayer` (one replica, AD-6), `web`, `migrator` (one-shot), `postgres`, two Redis, and a TLS reverse proxy (Caddy, user decision, 2026-12-25), all in one compose file. Each container runs one process. On `SIGTERM` it finishes in-flight work, then exits. There is no PM2 in containers. A PM2 file may appear in the docs for bare-metal use. The compose stack on a Docker host is the only supported deployment (user decision, 2026-12-25). The repo ships no platform-specific deployment (Amplify, Vercel, Supabase, ECS, Kubernetes) and no deployment pipeline for operators, who may build their own from the published images.
+- **Why:** The orchestrator already restarts and scales processes, and PM2 cluster mode would break nonce order. One deployment path is simpler for operators and is the only one tested each release.
 
 ### AD-15 — MCP callers are untrusted
 - **Binds:** CAP-5
@@ -211,7 +211,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-16 — Test and quality gates [ADOPTED]
 - **Binds:** all
 - **Prevents:** untested chain behaviour and mock-only confidence.
-- **Rule:** TDD. Unit coverage is at least 95% on domain and application code (lines, statements, functions, branches), with `main.*` entrypoints, migrations and config excluded. Infrastructure runs integration tests against Testcontainers (Postgres, Redis) and a local Anvil node with EAS deployed. Playwright covers the dashboard and verify page, with `playwright-bdd` for Gherkin, one feature file per capability. A nightly smoke test runs against a public testnet. [ASSUMPTION: "above 95%" applies to all four coverage metrics.]
+- **Rule:** TDD. Unit coverage is at least 95% on domain and application code (lines, statements, functions, branches), with `main.*` entrypoints, migrations and config excluded. Infrastructure runs integration tests against Testcontainers (Postgres, Redis) and a local Anvil node with EAS deployed. Playwright covers the dashboard and verify page, with `playwright-bdd` for Gherkin, one feature file per capability. A nightly smoke test runs against a public testnet. Before each release, a fresh AWS EC2 server is set up from the README alone, issues and verifies a certificate, and is then deleted. [ASSUMPTION: "above 95%" applies to all four coverage metrics.]
 - **Why:** Mocking the chain proves little. The real risk is in the contract calls.
 
 ### AD-17 — Supply chain and release integrity
@@ -224,7 +224,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 - **Binds:** all
 - **Prevents:** shipping on a runtime with known vulnerabilities.
 - **Rule:** `engines` is `>=24.24.0 <25 || >=26.15.1`. CI runs both lines. Docker images pin a digest of a version inside that range.
-- **Why:** Verified: the December 2026 security release shipped 24.24.0 and 26.15.0 together (17 CVEs per secondary coverage). The user set 26.15.1 as the Node 26 floor. The same release also patched Node 24, so it needs a floor too. [ASSUMPTION: the floor of 26.15.1 rather than 26.15.0 is the user's call, taken as given.]
+- **Why:** Verified: the December 2026 security release shipped 24.24.0 and 26.15.0 together (17 CVEs per secondary coverage). The user set 26.15.1 as the Node 26 floor. The same release also patched Node 24, so it needs a floor too. The user confirmed both floors on 2026-12-25.
 
 ### AD-19 — Recipient erasure policy
 - **Binds:** CAP-1, CAP-3, CAP-4
@@ -293,15 +293,15 @@ Verified against the npm registry and the Node.js download index on 2026-12-20.
 | `dependency-cruiser` | 18.9.1 |
 | `typescript` | 7.1.2 [ASSUMPTION: Nest 12 tooling and ts-jest work with TypeScript 7; confirm in the scaffold story and fall back to the newest older line if not] |
 
-Not pinned here: PostgreSQL major, the Redis or Valkey image, and Docker base images. The scaffold story pins them by digest. [ASSUMPTION: `@unstoppabledomains/resolution` exposes a reverse lookup; verify in the first identity story, and fall back to the Unstoppable Domains REST API behind `IdentityResolver`.]
+Not pinned here: PostgreSQL major, the Redis or Valkey image, the Caddy image, and Docker base images. The scaffold story pins them by digest. [ASSUMPTION: `@unstoppabledomains/resolution` exposes a reverse lookup; verify in the first identity story, and fall back to the Unstoppable Domains REST API behind `IdentityResolver`.]
 
 ## Structural seed and operations
 
-**Deployment:** one compose file for self-hosting, with a production profile.
+**Deployment:** one compose file for self-hosting on any Docker host, with a production profile (AD-14).
 
 ```mermaid
 flowchart LR
-  U["operator, agent, public"] --> X["reverse proxy: TLS, compression"]
+  U["operator, agent, public"] --> X["Caddy reverse proxy: TLS, compression"]
   X --> W["web: Next.js"]
   X --> A["api: NestJS, stateless"]
   W --> A
@@ -316,7 +316,7 @@ flowchart LR
   M["migrator: one-shot job"] --> PG
 ```
 
-**Environments:** local (compose plus Anvil), CI (Testcontainers plus Anvil), self-host production.
+**Environments:** local (compose plus Anvil), CI (Testcontainers plus Anvil), release check (a temporary EC2 server, AD-16), self-host production.
 
 **Operational envelope:**
 
@@ -335,7 +335,7 @@ apps/web/
 packages/credential/        # published verify library
 db/migrations/
 features/                   # Gherkin
-deploy/                     # compose, proxy config
+deploy/                     # compose, Caddyfile
 docs/                       # setup: domain, wallet, schema, backups
 ```
 
@@ -399,12 +399,12 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 | Automatic expiry of recipient data | post-MVP hardening | before 1.0 |
 | KMS signer adapter | post-MVP hardening | before 1.0 |
 | Organisations, a generic OIDC login, platform signer | phase 2 initiative | phase 2 gate passes |
+| Managed Postgres (RDS, Supabase) as a documented option through the database URLs | CAP-6 epic | the self-host guide is written, and only once tested |
 | Docs site beyond README and OpenAPI | CAP-7 epic | before 1.0 |
 | Observability stack beyond logs, health and metrics | CAP-6 epic | after first self-host feedback |
 
 ## Open questions
 
 - **Numeric SLOs.** None exist today. Owner: the user. Needed before 1.0.
-- **Confirm AD-7 and AD-8.** Delegated attestations and a viem-only chain layer are proposals, and the user may overrule them. Needed before the CAP-2 epic.
-- **Node 24 floor.** Confirm `>=24.24.0` alongside the Node 26 floor of `26.15.1`. Owner: the user.
+- **Confirm AD-7.** Delegated attestations are a proposal, and the user may overrule them. Needed before the CAP-2 epic. (The user confirmed AD-8, viem only, on 2026-12-25.)
 - **Operator legal obligations.** AD-19 assumes the operator is the data controller and that the project gives tooling, not legal advice. The README and docs need a plain statement to that effect. Owner: the user.

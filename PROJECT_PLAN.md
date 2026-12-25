@@ -2,7 +2,7 @@
 
 An open source, self-hostable service that issues verifiable certificates and badges signed by the operator's own Unstoppable Domains identity. A hosted version, signing with `sourabhtashildar.u` for people who have no domain of their own, follows later.
 
-> **Where the detail lives.** This plan is the overview. The binding detail is in [the initiative](_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md) (capabilities, invariants, OKRs, done-when checks, decisions) and [the architecture spine](_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md) (decisions `AD-1` to `AD-20`, verified stack, conventions). If this file disagrees with them, they win. Update this file when a decision changes.
+> **Original input, kept for history.** This was the first requirement for the project. It became [the initiative](_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md) and then [the PRD](_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md), which is now the source of truth for product requirements. [The architecture spine](_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md) holds the technical decisions. If this file disagrees with them, they win. New decisions go there, not here. Two parts still live only here: the proposed environment variable names (section 5) and the phase 2 starting point (section 7).
 
 ## 1. Vision and phases
 
@@ -22,7 +22,7 @@ Adoption targets (GitHub only for now): stars 100 / 500 / 1,500 and downloads (G
                │ Google sign-in             │ scoped API key               │
                ▼                            ▼                              ▼
 ┌──────────────────────────────────────────────────────────────────────────────────┐
-│  Reverse proxy (TLS, compression; no caching of verify responses)                  │
+│  Caddy reverse proxy (TLS, compression; no caching of verify responses)            │
 └───────────────┬──────────────────────────────┬───────────────────────────────────┘
                 ▼                              ▼
        ┌─────────────────┐            ┌──────────────────────────────┐
@@ -42,7 +42,7 @@ Adoption targets (GitHub only for now): stars 100 / 500 / 1,500 and downloads (G
         migrator: one-shot job that applies database migrations
 ```
 
-Everything runs as one process per container from one compose file. The api scales horizontally. The relayer does not (it needs one nonce sequence). The project calls no service run by the maintainers.
+Everything runs as one process per container from one compose file. That stack, on any Docker host, is the only supported deployment. Operators choose their own host and pipeline, and each release is checked on a fresh AWS EC2 server. The api scales horizontally. The relayer does not (it needs one nonce sequence). The project calls no service run by the maintainers.
 
 ## 3. Setup an operator does once
 

@@ -1,9 +1,9 @@
 ---
 type: initiative
 title: "Self-hosted open source certificate issuer (MVP)"
-okrs: [OKR-1, OKR-2]
-sources: [PROJECT_PLAN.md]
-companions: [_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+okrs: [OKR-1, OKR-2, OKR-3, OKR-4, OKR-5]
+sources: [PROJECT_PLAN.md, _bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md]
+companions: [_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 risk: high
 ---
 
@@ -21,24 +21,27 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How Measured | Owning Children |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| OKR-1 | GitHub stars on the public repository | 0 | 100 | 500 | 1,500 | GitHub star count | CAP-7 |
-| OKR-2 | Downloads of the self-host release: GHCR image pulls plus release-asset downloads since v1.0.0 | 0 | 250 | 1,000 | 5,000 | GitHub package and release counts | CAP-6, CAP-7 |
+| OKR-1 | GitHub stars on the public repository | 0 | 100 | 500 | 1,500 | GitHub star count, read at the phase 2 gate | E10 |
+| OKR-2 | Downloads of the self-host release: GHCR image pulls plus release-asset downloads since v1.0.0 | 0 | 250 | 1,000 | 5,000 | GitHub package and release counts, read at the phase 2 gate | E09, E10 |
+| OKR-3 | p95 verify response time with proof facts cached | Not measured | 500 ms | 250 ms | 100 ms | Load test on the reference stack, before each release | E03 |
+| OKR-4 | p95 verify response time with no cached proof facts | Not measured | 5 s | 3 s | 2 s | Same load test | E01, E03 |
+| OKR-5 | Time to issue a valid 500-row CSV, off-chain | Not measured | 5 min | 2 min | 1 min | Timed run on the reference stack, before each release | E07 |
 
 ## Capabilities
 
 | ID | Capability / Workstream | Owning Children | OKRs Moved |
 | --- | --- | --- | --- |
-| CAP-1 | Off-chain issuance: the operator's wallet signs an EIP-712 credential at no gas cost, and the credential is a self-contained signed document | — | — |
-| CAP-2 | On-chain issuance: an EAS attestation holding hashes only, on the operator's chosen chain (Base or Polygon), sent by one sequential relayer with retry and a low-balance webhook alert | — | — |
-| CAP-3 | Verification: REST verify endpoint and public `/verify/[certId]` page returning valid, invalid or indeterminate, with minimum-disclosure fields, a chain link and the issuer's domain through reverse resolution | — | — |
-| CAP-4 | Operator dashboard: issue single and CSV bulk certificates (up to 500 rows), manage templates with uploaded badge images, revoke and erase | — | — |
-| CAP-5 | MCP server: the operator's own AI agents issue and verify certificates and list templates, with scoped keys | — | — |
-| CAP-6 | Self-host deployment: one-command stack with Postgres and Redis, env-driven configuration, and a setup guide for domain reverse resolution, EAS schema and wallet funding | — | OKR-2 |
-| CAP-7 | Open source readiness: Apache-2.0 licence with DCO sign-off, README, contributing and security policies, signed releases with an SBOM, public release | — | OKR-1, OKR-2 |
-| CAP-8 | Certificate revocation for off-chain and on-chain certificates, effective on the next verify call | — | — |
-| CAP-9 | Standalone `verify` package: validates an off-chain credential with no Nest app and no database | — | — |
-| CAP-10 | Operator access: Google sign-in for dashboard operators on an allow-list, and scoped API keys for REST and MCP | — | — |
-| CAP-11 | Recipient data erasure: an admin deletes a recipient's personal data and its cached copies | — | — |
+| CAP-1 | Off-chain issuance: the operator's wallet signs an EIP-712 credential at no gas cost, and the credential is a self-contained signed document | E01 | — |
+| CAP-2 | On-chain issuance: an EAS attestation holding hashes only, on the operator's chosen chain (Base or Polygon), sent by one sequential relayer with retry and a low-balance webhook alert | E05 | — |
+| CAP-3 | Verification: REST verify endpoint and public `/verify/[certId]` page returning valid, invalid or indeterminate, with minimum-disclosure fields, a chain link and the issuer's domain through reverse resolution | E01, E03, E05 | OKR-3, OKR-4 |
+| CAP-4 | Operator dashboard: issue single and CSV bulk certificates (up to 500 rows), manage templates with uploaded badge images, revoke and erase | E04, E06, E07, E11 | OKR-5 |
+| CAP-5 | MCP server: the operator's own AI agents issue and verify certificates and list templates, with scoped keys | E08 | — |
+| CAP-6 | Self-host deployment: one-command stack with Postgres and Redis, env-driven configuration, and a setup guide for domain reverse resolution, EAS schema and wallet funding | E09 | OKR-2 |
+| CAP-7 | Open source readiness: Apache-2.0 licence with DCO sign-off, README, contributing and security policies, signed releases with an SBOM, public release | E10 | OKR-1, OKR-2 |
+| CAP-8 | Certificate revocation for off-chain and on-chain certificates, effective on the next verify call | E04, E05 | — |
+| CAP-9 | Standalone `verify` package: validates an off-chain credential with no Nest app and no database | E01 | — |
+| CAP-10 | Operator access: Google sign-in for dashboard operators on an allow-list, and scoped API keys for REST and MCP | E01, E02 | — |
+| CAP-11 | Recipient data erasure: an admin deletes a recipient's personal data and its cached copies | E11 | — |
 
 ## Invariants
 
@@ -55,12 +58,13 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 
 ## Done when
 
-- A clean checkout, following only the README, reaches a running stack (API, dashboard, Postgres, Redis) with the operator's own wallet and domain, and an allow-listed Google account or the admin key signs in (CAP-6, CAP-10, INV-6).
+- A clean checkout on a fresh AWS EC2 server, following only the README, reaches a running stack (API, dashboard, Postgres, Redis) with the operator's own wallet and domain, and an allow-listed Google account or the admin key signs in (CAP-6, CAP-10, INV-6).
 - One off-chain and one on-chain certificate each issue and verify as signed by the operator's domain through the REST API, the dashboard and MCP Inspector, the standalone package validates the off-chain credential offline, and a CSV of up to 500 valid rows issues one certificate per row (CAP-1 to CAP-5, CAP-9, INV-5).
 - The verify page marks an altered certificate invalid, marks a certificate indeterminate while the resolver is unreachable, shows an on-chain certificate's chain link, and exposes no recipient identifier (CAP-3, INV-5, INV-7, INV-10).
 - After a revoke returns, the next verify call reports the certificate as revoked for both modes, and after an erase no personal data of that recipient remains in the database or cache (CAP-8, CAP-11, INV-8).
 - No on-chain attestation holds personal data, shown by decoding one attestation per supported chain (CAP-2, INV-9).
-- The repository is public under Apache-2.0 with a README and a tagged release. The phase 2 go decision needs OKR-1 and OKR-2 both at Good and no open critical or high security finding (CAP-7, OKR-1, OKR-2).
+- Before v1.0.0, the reference-stack runs meet at least the Passable band for warm verify, cold verify and bulk issue (CAP-3, CAP-4, OKR-3, OKR-4, OKR-5).
+- The repository is public under Apache-2.0 with a README and a tagged v1.0.0 that includes all eleven epics. The phase 2 go decision needs OKR-1 and OKR-2 both at Good and no open critical or high security finding (CAP-7, OKR-1, OKR-2).
 
 ## Boundaries
 
@@ -68,6 +72,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Non-goal: issuing under `sourabhtashildar.u` for third parties, or the maintainers paying gas for others.
 - Non-goal: organisations, multiple issuer identities per deployment, Supabase Auth and password login.
 - Non-goal: issuer identities other than Unstoppable Domains.
+- Non-goal: platform-specific deployments (Amplify, Vercel, Supabase, ECS, Kubernetes) and deployment pipelines for operators.
 - Non-goal: external badge image URLs, SVG badges and un-revoking a certificate.
 - Non-goal: an issuance cap. Phase 2 revisits caps for the hosted platform.
 
@@ -76,6 +81,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - plan — `PROJECT_PLAN.md`, sections 1–6 and 8 (architecture, setup, schema, backend, MCP, roadmap)
 - plan — `PROJECT_PLAN.md`, section 7 (tiers and unit economics; phase 2 only)
 - arch-spine — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, section Invariants and decisions (AD-1 to AD-20)
+- prd — `_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md`, sections OKRs, Journeys, Epic map (E01 to E11), Deferred decisions and risks
 
 ## Notes
 
@@ -89,12 +95,27 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-20 — Apache-2.0 with a DCO sign-off and no CLA, advised by Winston and accepted by the user.
 - Decision: 2026-12-20 — No issuance cap in the MVP.
 - Decision: 2026-12-20 — Delegated to Winston and accepted: minimum-disclosure verify with three states, no personal data on-chain, the standalone verify package, the erasure policy, badge images as uploads, bulk CSV of 500 rows and 512 KB, and a generic low-balance webhook (spine AD-2, AD-3, AD-5, AD-10, AD-19, AD-20 and conventions).
+- Decision: 2026-12-25 — Nothing is public before 1.0. All eleven epics and the hardening ship in the first public release.
+- Decision: 2026-12-25 — The user confirmed the four journeys and the split into E01 to E11, with E01 (sign and verify one credential) first.
+- Decision: 2026-12-25 — From the PRD: a recipient gets a share URL and a signed credential file from the operator. The verify page prints cleanly, with no server-rendered PDF or PNG in 1.0.
+- Decision: 2026-12-25 — From the PRD: a template requires a name and a certificate title. Description, badge image and default public metadata are optional, with no custom per-recipient fields.
+- Decision: 2026-12-25 — From the PRD: time budgets for verify and bulk issue (OKR-3 to OKR-5) are measured on a reference stack. No uptime target, because the operator's infrastructure decides it.
+- Decision: 2026-12-25 — viem is the only chain library (spine AD-8), confirmed by the user.
+- Decision: 2026-12-25 — Caddy is the TLS reverse proxy in the compose stack (spine AD-14), chosen by the user.
+- Decision: 2026-12-25 — The project ships as containers, and the compose stack on a Docker host is the only supported deployment. Operators choose their own host and pipeline. Each release is checked on a fresh AWS EC2 server (spine AD-14 and AD-16), confirmed by the user.
+- Decision: 2026-12-25 — The Node floors are `>=24.24.0 <25 || >=26.15.1` (spine AD-18), confirmed by the user.
+- Decision: 2026-12-25 — The PRD is the source of truth for product requirements, and the spine for technical decisions. `PROJECT_PLAN.md` is the original input, kept for history (user).
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
-- Open question: What numeric targets, such as verify response time and availability, does the PRD set? Owner: John, with the user confirming.
-- Open question: How does a recipient receive their certificate: an emailed link, a share URL or a downloadable signed file? Email adds an SMTP dependency for operators. Owner: John.
-- Open question: Does a recipient get a visual certificate (PDF or image) or only the verify page? Owner: John.
-- Open question: Which fields can a template define, and which are required? Owner: John.
-- Open question: Confirm delegated attestations and a viem-only chain layer (spine AD-7 and AD-8)? Owner: the user, before the on-chain epic.
-- Open question: Confirm the Node floors `>=24.24.0` and `>=26.15.1` (spine AD-18)? Owner: the user.
+- Assumption: The PRD's three counter-metrics, each with a limit of zero, stand until the user reacts to them.
+- Assumption: E01 fixes the certificate state names, and E04 and E05 reuse them.
+- Assumption: Whichever of E05, E06 and E08 lands last connects on-chain issuance to the dashboard and MCP.
+- Open question: Confirm delegated attestations (spine AD-7)? Owner: the user, before E05 starts.
+- Open question: Which non-personal proof data stays on the certificate row after erasure deletes the signed credential? Owner: Winston with E01, before the first issuance story.
+- Open question: What does verify report for older certificates after the operator changes signing key or domain? Owner: Winston with E01, before the first issuance story.
+- Open question: What does verify report for an on-chain certificate the relayer has not confirmed? Owner: E05 with E03, before the verify story.
+- Open question: What hardware and data do the OKR-3 to OKR-5 benchmarks run on? Owner: E09, before the first release candidate.
+- Open question: Does MCP expose a revoke tool? Owner: E08.
+- Open question: Which README wording states that the operator is the data controller and the project gives no legal advice? Owner: the user, with E10.
+- Open question: Epic-level details (credential fields, confirmation depth, access details, verify limits, screens and CSV columns) are OQ-6 to OQ-10 in the PRD. Owner: the epic each row names.
