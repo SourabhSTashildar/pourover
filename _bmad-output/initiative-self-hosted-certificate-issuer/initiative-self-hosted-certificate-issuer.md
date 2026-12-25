@@ -96,7 +96,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-20 — Apache-2.0 with a DCO sign-off and no CLA, advised by Winston and accepted by the user.
 - Decision: 2026-12-20 — No issuance cap in the MVP.
 - Decision: 2026-12-20 — Delegated to Winston and accepted: minimum-disclosure verify with three states, no personal data on-chain, the standalone verify package, the erasure policy, badge images as uploads, bulk CSV of 500 rows and 512 KB, and a generic low-balance webhook (spine AD-2, AD-3, AD-5, AD-10, AD-19, AD-20 and conventions).
-- Decision: 2026-12-25 — Nothing is public before 1.0. All eleven epics and the hardening ship in the first public release.
+- Decision: 2026-12-25 — The repository is public from the design stage, and nothing is released before 1.0. All eleven epics and the hardening ship in that first release. This replaces the earlier decision that nothing is public before 1.0 (user).
 - Decision: 2026-12-25 — The user confirmed the four journeys and the split into E01 to E11, with E01 (sign and verify one credential) first.
 - Decision: 2026-12-25 — From the PRD: a recipient gets a share URL and a signed credential file from the operator. The verify page prints cleanly, with no server-rendered PDF or PNG in 1.0.
 - Decision: 2026-12-25 — From the PRD: a template requires a name and a certificate title. Description, badge image and default public metadata are optional, with no custom per-recipient fields.

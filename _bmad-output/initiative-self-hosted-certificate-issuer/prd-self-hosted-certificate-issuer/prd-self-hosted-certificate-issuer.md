@@ -99,7 +99,7 @@ On-chain confirmation time depends on the chain, so no key result covers it. INV
 - External badge image URLs, SVG badges and un-revoking a certificate.
 - An issuance cap. Phase 2 revisits caps.
 
-**First release.** Nothing is public before 1.0. All eleven epics and the hardening ship in the first public release (user, 2026-12-25). E07 (bulk CSV) and E08 (MCP) could have waited without breaking the core journey. The cost of keeping them is that feedback from other self-hosters arrives only after 1.0.
+**First release.** The repository is public from the design stage, and nothing is released before 1.0 (user, 2026-12-25). All eleven epics and the hardening ship in that first release. E07 (bulk CSV) and E08 (MCP) could have waited without breaking the core journey. The cost of keeping them is that feedback from other self-hosters arrives only after 1.0.
 
 ## Invariants
 
@@ -291,7 +291,7 @@ Owns CAP-5. An operator's AI agent issues and verifies certificates and lists te
 Owns CAP-6. A clean checkout, following only the README, reaches a running stack with the operator's own wallet and domain. The guide covers the DNS hostname and HTTPS, reverse resolution, the EAS schema, wallet funding, backups, and changing or losing a signing key or domain. It says to keep retired keys offline, and that a leaked key can also cost the operator the domain if the same wallet owns it. The compose stack on a Docker host is the only supported deployment. Check: that run, on a fresh AWS EC2 server, before each release. The run issues and verifies one off-chain certificate and one on-chain certificate on a public testnet, and measures OKR-3 to OKR-5. Moves OKR-2. Needs E01 to E06.
 
 ### E10: Open source readiness and hardening to 1.0
-Owns CAP-7. The repository goes public under Apache-2.0 with a README, contributing and security policies, DCO sign-off, signed releases with an SBOM, and a tagged v1.0.0. Hardening leaves no known critical or high finding. Moves OKR-1 and OKR-2. Needs all other epics.
+Owns CAP-7. The repository, already public under Apache-2.0 with a README, gains contributing and security policies, DCO sign-off, signed releases with an SBOM, and a tagged v1.0.0. Hardening leaves no known critical or high finding. Moves OKR-1 and OKR-2. Needs all other epics.
 
 ### E11: Recipient data erasure
 Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's personal data and its cached copies, and verify then shows the fixed text "recipient details erased". Erasure does not change the result: a valid certificate stays valid, with a notice that the page no longer shows who holds it. Check: after an erase, no personal data of that recipient remains in the database or cache, and the certificate still verifies. Needs E01, E02 and E03.
