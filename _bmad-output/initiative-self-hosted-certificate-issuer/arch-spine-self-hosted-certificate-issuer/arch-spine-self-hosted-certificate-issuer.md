@@ -37,7 +37,7 @@ Stakes: public launch of a security-sensitive open source project (it holds a si
 
 | Target | Passable | Good | Source |
 | --- | --- | --- | --- |
-| OKR-1 GitHub stars | 100 | 500 | Winston's call, delegated by the user on 2026-12-20; not yet in the ticket |
+| OKR-1 GitHub stars | 100 | 500 | Winston's call, delegated by the user on 2026-12-20; adopted in the ticket and the PRD |
 | OKR-2 GHCR pulls plus release-asset downloads since v1.0.0 | 250 | 1,000 | Same |
 
 **Inherited invariants** ([Invariants](../initiative-self-hosted-certificate-issuer.md#invariants)), with the decisions that enforce them. Every AD below clears these.
@@ -199,7 +199,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-14 — Process and container topology [ADOPTED]
 - **Binds:** all
 - **Prevents:** a process manager multiplying the relayer, and unrepeatable self-host setups.
-- **Rule:** Services are `api` (stateless, scalable), `relayer` (one replica, AD-6), `web`, `migrator` (one-shot), `postgres`, two Redis, and a TLS reverse proxy (Caddy, user decision, 2026-12-25), all in one compose file. Each container runs one process. On `SIGTERM` it finishes in-flight work, then exits. There is no PM2 in containers. A PM2 file may appear in the docs for bare-metal use. The compose stack on a Docker host is the only supported deployment (user decision, 2026-12-25). The repo ships no platform-specific deployment (Amplify, Vercel, Supabase, ECS, Kubernetes) and no deployment pipeline for operators, who may build their own from the published images.
+- **Rule:** Services are `api` (stateless, scalable), `relayer` (one replica, AD-6), `web`, `migrator` (one-shot), `postgres`, two Redis, and a TLS reverse proxy (Caddy, user decision, 2026-12-25), all in one compose file. Each container runs one process. On `SIGTERM` it finishes in-flight work, then exits. There is no PM2 in containers. The compose stack on a Docker host is the only supported deployment (user decision, 2026-12-25). The repo ships no platform-specific deployment (Amplify, Vercel, Supabase, ECS, Kubernetes) and no deployment pipeline for operators, who may build their own from the published images.
 - **Why:** The orchestrator already restarts and scales processes, and PM2 cluster mode would break nonce order. One deployment path is simpler for operators and is the only one tested each release.
 
 ### AD-15 — MCP callers are untrusted
@@ -211,7 +211,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-16 — Test and quality gates [ADOPTED]
 - **Binds:** all
 - **Prevents:** untested chain behaviour and mock-only confidence.
-- **Rule:** TDD. Unit coverage is at least 95% on domain and application code (lines, statements, functions, branches), with `main.*` entrypoints, migrations and config excluded. Infrastructure runs integration tests against Testcontainers (Postgres, Redis) and a local Anvil node with EAS deployed. Playwright covers the dashboard and verify page, with `playwright-bdd` for Gherkin, one feature file per capability. A nightly smoke test runs against a public testnet. Before each release, a fresh AWS EC2 server is set up from the README alone, issues and verifies a certificate, and is then deleted. [ASSUMPTION: "above 95%" applies to all four coverage metrics.]
+- **Rule:** TDD. Unit coverage is at least 95% on domain and application code (lines, statements, functions, branches), with `main.*` entrypoints, migrations and config excluded. Infrastructure runs integration tests against Testcontainers (Postgres, Redis) and a local Anvil node with EAS deployed. Playwright covers the dashboard and verify page, with `playwright-bdd` for Gherkin, one feature file per capability. A nightly smoke test runs against a public testnet. Before each release, a fresh AWS EC2 server is set up from the README alone, issues and verifies one off-chain and one on-chain certificate, and is then deleted. The on-chain certificate uses a public testnet, so no release check spends real funds on gas (user decision, 2026-12-25). The same server, always at one fixed instance size, measures the PRD's time budgets (OKR-3 to OKR-5) before it is deleted (user decision, 2026-12-25). [ASSUMPTION: "above 95%" applies to all four coverage metrics.]
 - **Why:** Mocking the chain proves little. The real risk is in the contract calls.
 
 ### AD-17 — Supply chain and release integrity
@@ -324,7 +324,7 @@ flowchart LR
 - Scaling: the api scales horizontally. The relayer does not, and its throughput is roughly one transaction per confirmation interval.
 - Relayer wallet: the low-balance alert goes through one generic webhook, a log line and a metric (see the conventions table).
 - Spend: no issuance cap in the MVP (AD-15). The operator bounds spend by what they fund.
-- Numeric SLOs: none are set, because no OKR or invariant states one. See the open questions.
+- Performance targets: the PRD sets time budgets for warm verify (OKR-3), cold verify (OKR-4) and bulk issue (OKR-5), measured on the release-check EC2 server (AD-16, [PRD OKRs](../prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md#okrs)). It sets no uptime target, because the operator's infrastructure decides it.
 
 **Directory scaffold:**
 
@@ -379,7 +379,10 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 | CAP-5 MCP server | `apps/api` presentation | AD-9, AD-15 |
 | CAP-6 Self-host deployment | `deploy/`, `docs/` | AD-11, AD-14, AD-18 |
 | CAP-7 Open source readiness | repo root, CI | AD-16, AD-17 |
-| Revocation (new, see Context) | `credentials` and `relayer` contexts | AD-3, AD-4 |
+| CAP-8 Revocation | `credentials` and `relayer` contexts | AD-3, AD-4 |
+| CAP-9 Standalone `verify` package | `packages/credential` | AD-2, AD-8 |
+| CAP-10 Operator access | `access` context | AD-9 |
+| CAP-11 Recipient data erasure | `credentials` context | AD-3, AD-10, AD-19 |
 
 ## Explicitly deferred decisions
 
@@ -405,6 +408,5 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 
 ## Open questions
 
-- **Numeric SLOs.** None exist today. Owner: the user. Needed before 1.0.
 - **Confirm AD-7.** Delegated attestations are a proposal, and the user may overrule them. Needed before the CAP-2 epic. (The user confirmed AD-8, viem only, on 2026-12-25.)
 - **Operator legal obligations.** AD-19 assumes the operator is the data controller and that the project gives tooling, not legal advice. The README and docs need a plain statement to that effect. Owner: the user.

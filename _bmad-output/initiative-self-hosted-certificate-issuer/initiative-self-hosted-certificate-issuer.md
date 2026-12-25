@@ -36,7 +36,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 | CAP-3 | Verification: REST verify endpoint and public `/verify/[certId]` page returning valid, invalid or indeterminate, with minimum-disclosure fields, a chain link and the issuer's domain through reverse resolution | E01, E03, E05 | OKR-3, OKR-4 |
 | CAP-4 | Operator dashboard: issue single and CSV bulk certificates (up to 500 rows), manage templates with uploaded badge images, revoke and erase | E04, E06, E07, E11 | OKR-5 |
 | CAP-5 | MCP server: the operator's own AI agents issue and verify certificates and list templates, with scoped keys | E08 | — |
-| CAP-6 | Self-host deployment: one-command stack with Postgres and Redis, env-driven configuration, and a setup guide for domain reverse resolution, EAS schema and wallet funding | E09 | OKR-2 |
+| CAP-6 | Self-host deployment: one-command stack with Postgres and Redis, env-driven configuration, and a setup guide for the DNS hostname and HTTPS, domain reverse resolution, EAS schema and wallet funding | E09 | OKR-2 |
 | CAP-7 | Open source readiness: Apache-2.0 licence with DCO sign-off, README, contributing and security policies, signed releases with an SBOM, public release | E10 | OKR-1, OKR-2 |
 | CAP-8 | Certificate revocation for off-chain and on-chain certificates, effective on the next verify call | E04, E05 | — |
 | CAP-9 | Standalone `verify` package: validates an off-chain credential with no Nest app and no database | E01 | — |
@@ -105,6 +105,8 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-25 — The project ships as containers, and the compose stack on a Docker host is the only supported deployment. Operators choose their own host and pipeline. Each release is checked on a fresh AWS EC2 server (spine AD-14 and AD-16), confirmed by the user.
 - Decision: 2026-12-25 — The Node floors are `>=24.24.0 <25 || >=26.15.1` (spine AD-18), confirmed by the user.
 - Decision: 2026-12-25 — The PRD is the source of truth for product requirements, and the spine for technical decisions. `PROJECT_PLAN.md` is the original input, kept for history (user).
+- Decision: 2026-12-25 — Release checks spend no real funds on gas. The on-chain certificate in each release check uses a public testnet (spine AD-16), decided by the user.
+- Decision: 2026-12-25 — The reference stack for OKR-3 to OKR-5 is the release-check EC2 server, always at one fixed instance size, decided by the user.
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
@@ -115,7 +117,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Open question: Which non-personal proof data stays on the certificate row after erasure deletes the signed credential? Owner: Winston with E01, before the first issuance story.
 - Open question: What does verify report for older certificates after the operator changes signing key or domain? Owner: Winston with E01, before the first issuance story.
 - Open question: What does verify report for an on-chain certificate the relayer has not confirmed? Owner: E05 with E03, before the verify story.
-- Open question: What hardware and data do the OKR-3 to OKR-5 benchmarks run on? Owner: E09, before the first release candidate.
+- Open question: Which EC2 instance size, test data and load-test tool do the OKR-3 to OKR-5 measurements use? Owner: E09, before the first release candidate.
 - Open question: Does MCP expose a revoke tool? Owner: E08.
 - Open question: Which README wording states that the operator is the data controller and the project gives no legal advice? Owner: the user, with E10.
 - Open question: Epic-level details (credential fields, confirmation depth, access details, verify limits, screens and CSV columns) are OQ-6 to OQ-10 in the PRD. Owner: the epic each row names.

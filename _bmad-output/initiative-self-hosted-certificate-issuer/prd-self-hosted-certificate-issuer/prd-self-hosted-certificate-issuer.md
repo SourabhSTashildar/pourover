@@ -50,7 +50,7 @@ Product, architects and coding agents read this. This PRD is the source of truth
 
 **Objective A: People adopt the project.** [Carried from the initiative](../initiative-self-hosted-certificate-issuer.md#okrs).
 
-**Objective B: Verification and bulk issuing stay inside stated time budgets.** A self-host project cannot promise uptime, because the operator's infrastructure decides it. CI measures these budgets on a reference compose stack instead.
+**Objective B: Verification and bulk issuing stay inside stated time budgets.** A self-host project cannot promise uptime, because the operator's infrastructure decides it. The release check measures these budgets instead, on a reference stack: the compose stack on the release-check EC2 server, always at one fixed instance size.
 
 | ID | Measure | Baseline | Passable | Good | Excellent | How measured, when read | Epics |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -169,7 +169,7 @@ flowchart LR
 
 ## Journeys
 
-**UJ-1 — Course provider issues its first certificates.** The operator starts with a clone of the repository, an Unstoppable Domains name and a funded wallet. They end with certificates in their learners' hands.
+**UJ-1 — Course provider issues its first certificates.** The operator starts with a clone of the repository, an Unstoppable Domains name, a funded wallet, and a DNS hostname that points at their server. The hostname serves the public verify page over HTTPS. The Unstoppable Domains name proves who issued the certificate and cannot replace the hostname. They end with certificates in their learners' hands.
 
 | Step | Epic |
 | --- | --- |
@@ -279,7 +279,7 @@ Owns the bulk part of CAP-4. An operator uploads a CSV of up to 500 rows and 512
 Owns CAP-5. An operator's AI agent issues and verifies certificates and lists templates through `/mcp`, with a scoped key. Check: MCP Inspector completes each tool call, and a key without `issue` is refused. Needs E02 and E06.
 
 ### E09: Self-host stack and guide
-Owns CAP-6. A clean checkout, following only the README, reaches a running stack with the operator's own wallet and domain. The guide covers reverse resolution, the EAS schema, wallet funding and backups. The compose stack on a Docker host is the only supported deployment. Check: that run, on a fresh AWS EC2 server, before each release. Moves OKR-2. Needs E01 to E06.
+Owns CAP-6. A clean checkout, following only the README, reaches a running stack with the operator's own wallet and domain. The guide covers the DNS hostname and HTTPS, reverse resolution, the EAS schema, wallet funding and backups. The compose stack on a Docker host is the only supported deployment. Check: that run, on a fresh AWS EC2 server, before each release. The run issues and verifies one off-chain certificate and one on-chain certificate on a public testnet, and measures OKR-3 to OKR-5. Moves OKR-2. Needs E01 to E06.
 
 ### E10: Open source readiness and hardening to 1.0
 Owns CAP-7. The repository goes public under Apache-2.0 with a README, contributing and security policies, DCO sign-off, signed releases with an SBOM, and a tagged v1.0.0. Hardening leaves no known critical or high finding. Moves OKR-1 and OKR-2. Needs all other epics.
@@ -294,7 +294,7 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | OQ-1 **Chain layer** | Confirm delegated attestations (spine AD-7). The user confirmed viem as the only chain library (AD-8) on 2026-12-25 | The user | Before E05 starts |
 | OQ-3 **Legal statement** | The README must say the operator is the data controller and the project gives no legal advice | The user | E10 |
 | OQ-4 **MCP revoke tool** | Does MCP expose a revoke tool? | E08 | E08 |
-| OQ-5 **Reference stack** | What hardware and data the benchmarks for OKR-3 to OKR-5 run on | E09 | Before the first release candidate |
+| OQ-5 **Reference stack** | Which EC2 instance size, test data and load-test tool the OKR-3 to OKR-5 measurements use. The user chose the release-check EC2 server on 2026-12-25 | E09 | Before the first release candidate |
 | OQ-6 **Credential fields** | The typed-data field list and version rules | E01 | Before the first issuance story |
 | OQ-7 **Confirmation depth** | Block depth per chain that counts as confirmed | E05 | The relayer story |
 | OQ-8 **Access details** | The scope matrix, CSRF handling, session lifetimes | E02 | The dashboard login story |
