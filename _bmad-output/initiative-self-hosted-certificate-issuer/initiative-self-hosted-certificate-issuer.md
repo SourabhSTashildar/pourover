@@ -125,11 +125,13 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-27 — From the E01 Epic PRD: an operator may set a past issue date but not a future one, and verify also shows the recorded time, decided by the user.
 - Decision: 2026-12-27 — From the E01 Epic PRD: every issue request checks the issuer domain live, and issuing stops while the lookup is down (spine AD-21), decided by the user.
 - Decision: 2026-12-27 — E01 aims for the Good band of OKR-4, decided by the user.
+- Decision: 2026-12-27 — The verify response shows public metadata and names the verification result (spine AD-10), decided by the user.
+- Decision: 2026-12-27 — Verify reports `invalid` when the stored recipient data does not match the signed commitment (spine AD-5), decided by the user.
+- Decision: 2026-12-27 — The user confirmed the E01 Epic PRD's assumptions, including the field limits, version rules and the certificate state names `queued`, `issued` and `revoked`, which E04 and E05 reuse.
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
 - Assumption: The PRD's three counter-metrics, each with a limit of zero, stand until the user reacts to them.
-- Assumption: E01 fixes the certificate state names, and E04 and E05 reuse them.
 - Assumption: Whichever of E05, E06 and E08 lands last connects on-chain issuance to the dashboard and MCP.
 - Open question: Confirm delegated attestations (spine AD-7)? Owner: the user, before E05 starts.
 - Open question: How does the relayer revoke an attestation made with a retired key, and what happens to on-chain jobs still queued when a key is retired? Owner: E05, before the on-chain revoke story.
