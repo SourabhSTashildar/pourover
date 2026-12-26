@@ -15,6 +15,19 @@ If these disagree, the PRD wins on what is built and the spine wins on how. Upda
 
 `.agents/skills/`, `.claude/skills/`, `_bmad/` and `skills-lock.json` hold installed BMAD-METHOD tooling (`bmad-*` skills and their config). They are tooling, not application code. `_bmad-output/` holds the planning tickets.
 
+## Starting work: a new branch every time
+
+Do this for every new task that changes files, without being asked. `main` is protected, so every change reaches it through a pull request.
+
+1. **Look first.** Run `git fetch --prune origin`, `git status -sb` and `git worktree list`.
+2. **Branch from the latest `origin/main`,** never from another task's branch or a stale local `main`:
+   - If the folder is on `main` with no uncommitted changes: `git switch --no-track -c <type>/<short-name> origin/main`.
+   - If it is on another branch or has uncommitted changes, another session may be using it. Do not switch, stash or commit there. Work in a separate worktree: `git worktree add --no-track -b <type>/<short-name> <new-folder> origin/main`.
+3. **Name the branch** with a Conventional Commits type, such as `docs/epic-prd-verify-page` or `feat/sign-credential`. Use one branch per task.
+4. **Finish** by committing with `git commit -s`. Push and open a pull request into `main` when the user asks for it or has approved it. The user decides when to merge.
+
+Stay on the current branch when continuing the same task, including fixes to its open pull request. If that pull request is already merged, start a new branch. Questions and read-only work need no branch.
+
 ## Product shape
 
 An open source, self-hostable certificate issuer, built in two phases:
