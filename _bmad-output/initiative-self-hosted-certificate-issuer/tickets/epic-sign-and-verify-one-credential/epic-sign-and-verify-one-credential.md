@@ -166,3 +166,4 @@ An operator with a domain and a wallet issues one off-chain certificate through 
 - Decision: 2026-12-27 — The credential's fields, limits and version rules are settled in the Epic PRD, section Credential version 1 (closes PRD OQ-6, user). Their types and encoding are a technical question held by the story Issue a certificate.
 - Decision: 2026-12-27 — The seven stories, their order and their coverage come unchanged from the Epic PRD's story map.
 - Decision: 2026-12-27 — The stories run one after another. Repeat a request safely comes before Verify by id because both change the api's error catalogue, migrations and published API description. Verify by id comes before Validate a file offline because both use the same signature and commitment checks in `packages/credential`.
+- Decision: 2026-12-27 — The user approved six of the seven stories and their assumptions. Issue a certificate stays unapproved until its encoding and table questions are answered.

@@ -8,7 +8,7 @@ okrs: []
 invariants: []
 context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: [3]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
@@ -59,4 +59,4 @@ Verify: Send one issue request twice with the same idempotency key and get the s
 
 ## Notes
 
-- Assumption: A repeat returns the first certificate even while the domain lookup is down, because nothing new is signed.
+- Decision: 2026-12-27 — (user) A repeat returns the first certificate even while the domain lookup is down, because nothing new is signed.

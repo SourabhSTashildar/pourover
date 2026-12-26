@@ -8,7 +8,7 @@ okrs: []
 invariants: [INV-2, INV-3]
 context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: [1]
-refined: false
+refined: true
 hitl: false
 risk: high
 ---
@@ -67,4 +67,4 @@ Verify: Run the first-key command twice: the first run shows a key once and the 
 ## Notes
 
 - Extra check (high risk): run the command twice at the same moment, and confirm that only one key exists.
-- Assumption: The issue path exists in this story so that the key check can be proven. With a valid key it answers with a not-implemented error until the next story fills it in.
+- Decision: 2026-12-27 — (user) The issue path exists in this story so that the key check can be proven. With a valid key it answers with a not-implemented error until the next story fills it in.
