@@ -1,0 +1,106 @@
+# The seven stories of the Epic PRD's story map. Table order is build order; `id` matches the PRD's S number.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Prove my domain"
+description = "An operator starts the api with their settings, and the api records their domain as proven or says why it is not. A person supplies an Unstoppable Domains API key and a domain whose reverse record points to a test wallet."
+verify = "Start the api with a domain that points to the wallet and see one active issuer identity recorded, then start it with a domain that does not and see the reason."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04", "E01-REQ-05"]
+okrs = []
+invariants = ["INV-1", "INV-6"]
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Get my first admin key"
+description = "An operator creates one admin key, sees it once, and only that key opens protected calls."
+verify = "Run the first-key command twice: the first run shows a key once and the second is refused. A protected call works only with that key."
+covers = ["E01-REQ-07", "E01-REQ-08", "E01-REQ-09", "E01-REQ-10", "E01-REQ-11"]
+okrs = []
+invariants = ["INV-2", "INV-3"]
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Issue a certificate"
+description = "An operator issues one certificate with a valid request and gets the credential file, and a bad request signs nothing."
+verify = "Send a valid issue request and get a certificate id and credential file signed by the test domain. Send one with a future date and get an error with nothing stored."
+covers = ["E01-REQ-06", "E01-REQ-12", "E01-REQ-13", "E01-REQ-14", "E01-REQ-15", "E01-REQ-16", "E01-REQ-17", "E01-REQ-18", "E01-REQ-19", "E01-REQ-20", "E01-REQ-21", "E01-REQ-22", "E01-REQ-23", "E01-REQ-24", "E01-REQ-25", "E01-REQ-26", "E01-REQ-31", "E01-REQ-32"]
+okrs = []
+invariants = ["INV-1", "INV-3"]
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [1, 2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Repeat a request safely"
+description = "An operator who loses a response or a file gets the same certificate back, never a second one."
+verify = "Send one issue request twice with the same idempotency key and get the same certificate id. Fetch its credential file again with the key."
+covers = ["E01-REQ-27", "E01-REQ-28", "E01-REQ-29", "E01-REQ-30"]
+okrs = []
+invariants = []
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Verify by id"
+description = "Anyone checks a certificate id and gets one of three results within the time budget."
+verify = "With no key, verify an issued certificate and read valid with the issuer's domain. Change its stored name and read invalid. Stop the resolver and read indeterminate for an unaltered one."
+covers = ["E01-REQ-33", "E01-REQ-34", "E01-REQ-35", "E01-REQ-36", "E01-REQ-37", "E01-REQ-38", "E01-REQ-39", "E01-REQ-40", "E01-REQ-41", "E01-REQ-42", "E01-REQ-43", "E01-REQ-44", "E01-REQ-45", "E01-REQ-46", "E01-REQ-47", "E01-REQ-48", "E01-REQ-62", "E01-REQ-63"]
+okrs = ["OKR-4"]
+invariants = ["INV-5", "INV-7", "INV-10"]
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [3, 4]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Validate a file offline"
+description = "A developer validates a credential file with no network and sees what was not checked."
+verify = "With the network off, follow the package README on the sample file and read valid, with both online checks reported as not run. The altered sample reads invalid."
+covers = ["E01-REQ-49", "E01-REQ-50", "E01-REQ-51", "E01-REQ-52", "E01-REQ-53", "E01-REQ-61"]
+okrs = []
+invariants = []
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [3, 5]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Add online checks"
+description = "A developer adds the domain and revocation checks to the package."
+verify = "Validate a file issued by a running api with a resolver and its verify address, and read valid with both checks reported as run. Stop the api and read indeterminate."
+covers = ["E01-REQ-54", "E01-REQ-55", "E01-REQ-56", "E01-REQ-57", "E01-REQ-58", "E01-REQ-59", "E01-REQ-60"]
+okrs = []
+invariants = ["INV-7"]
+context = ["_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md", "_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md"]
+after = [5, 6]
+hitl = false
+risk = "medium"
+refine = true
