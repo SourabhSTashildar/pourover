@@ -2,10 +2,10 @@
 title: "PRD: Self-hosted open source certificate issuer (MVP)"
 template: prd
 label: "Initiative PRD"
-version: 1.6.0
+version: 1.7.0
 status: final
 created: 2026-12-20
-updated: 2026-12-25
+updated: 2026-12-27
 sources:
   - ../initiative-self-hosted-certificate-issuer.md
   - ../arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md
@@ -303,7 +303,6 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | OQ-1 **Chain layer** | Confirm delegated attestations (spine AD-7). The user confirmed viem as the only chain library (AD-8) on 2026-12-25 | The user | Before E05 starts |
 | OQ-4 **MCP revoke tool** | Does MCP expose a revoke tool? | E08 | E08 |
 | OQ-5 **Reference stack** | Which EC2 instance size, test data and load-test tool the OKR-3 to OKR-5 measurements use. The user chose the release-check EC2 server on 2026-12-25 | E09 | Before the first release candidate |
-| OQ-6 **Credential fields** | The typed-data field list and version rules | E01 | Before the first issuance story |
 | OQ-7 **Confirmation depth** | Block depth per chain that counts as confirmed | E05 | The relayer story |
 | OQ-8 **Access details** | The scope matrix, CSRF handling, session lifetimes | E02 | The dashboard login story |
 | OQ-9 **Verify limits** | Rate limits and the TTLs of cached proof facts | E03 | The verify story |
@@ -317,6 +316,7 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | --- | --- | --- |
 | OQ-2 **Node floors** | Confirmed (spine AD-18) | The user, 2026-12-25 |
 | OQ-3 **Legal statement** | The README says the operator is the data controller for the recipient data they hold, and that nothing in the project is legal advice. The user approved the wording | The user, 2026-12-25 |
+| OQ-6 **Credential fields** | The signed fields, with an optional description, and the version rules are in the [E01 Epic PRD](../tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md#credential-version-1). The numeric limits and version rules there are proposals until the user confirms them | The user (fields), 2026-12-27 |
 | OQ-12 **Proof after erasure** | The signed document, its hash, the signature and the signing address stay on the certificate. None of it holds personal data or lets anyone test guessed names. The result stays valid, and a file the recipient kept still validates (spine AD-2, AD-3 and AD-19) | The user, 2026-12-25 |
 | OQ-13 **Key or domain change** | Certificates are checked against a list of issuer identities. A recorded change keeps older certificates valid. After a leak, only certificates recorded before it stay valid (INV-5, spine AD-21) | The user, 2026-12-25 |
 
