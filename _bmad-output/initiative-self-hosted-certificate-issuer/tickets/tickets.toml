@@ -1,0 +1,141 @@
+# The eleven epics of the PRD's epic map. Table order is build order; `id` matches the PRD's E number.
+# E11 sits before E10 because E10, the 1.0 release, needs every other epic.
+
+[[epic]]
+id = 1
+slug = "epic-sign-and-verify-one-credential"
+title = "Sign and verify one credential"
+description = "An operator with a domain and a wallet issues one off-chain certificate through the REST API and verifies it as signed by their domain, and a developer validates the credential file offline."
+covers = ["CAP-1", "CAP-3", "CAP-9", "CAP-10"]
+okrs = ["OKR-4"]
+
+[[epic]]
+id = 2
+slug = "epic-operator-access"
+title = "Operator access"
+description = "An allow-listed operator signs in to the dashboard with Google and manages scoped API keys, and nobody else gets in."
+covers = ["CAP-10"]
+okrs = []
+after = [
+  { epic = 1, needs = "the api, the database and the bootstrap admin key" },
+]
+
+[[epic]]
+id = 3
+slug = "epic-public-verify-page"
+title = "Public verify page"
+description = "Anyone with a share URL reads whether a certificate is valid, invalid or indeterminate and which domain issued it, with no account and no recipient identifier shown."
+covers = ["CAP-3"]
+okrs = ["OKR-3", "OKR-4"]
+after = [
+  { epic = 1, needs = "the REST verify call and its three results" },
+]
+
+[[epic]]
+id = 4
+slug = "epic-revocation-and-past-issuer-identities"
+title = "Revocation and past issuer identities"
+description = "An admin revokes a certificate and every later verify call says so, and a recorded key or domain change keeps older certificates on the right result."
+covers = ["CAP-3", "CAP-4", "CAP-8"]
+okrs = []
+after = [
+  { epic = 1, needs = "the certificate record and the issuer identity list" },
+  { epic = 2, needs = "admin sign-in and the `revoke` and `admin` scopes" },
+  { epic = 3, needs = "the verify page and the proof-facts cache it must not contradict" },
+]
+
+[[epic]]
+id = 5
+slug = "epic-on-chain-issuance"
+title = "On-chain issuance"
+description = "An operator issues a certificate that becomes an EAS attestation of hashes only, on Base or Polygon, and a revoke reaches the chain too."
+covers = ["CAP-2", "CAP-3", "CAP-8"]
+okrs = []
+after = [
+  { epic = 1, needs = "the signed document and the signer" },
+  { epic = 4, needs = "the revoke flow and the issuer identity statuses" },
+]
+
+[[epic]]
+id = 6
+slug = "epic-templates-and-single-issuance"
+title = "Templates and single issuance in the dashboard"
+description = "An operator creates a template with a badge image, issues a certificate from it, and hands over a share URL and a signed credential file."
+covers = ["CAP-4"]
+okrs = []
+after = [
+  { epic = 1, needs = "the issuing use case and the credential file" },
+  { epic = 2, needs = "dashboard sign-in" },
+]
+
+[[epic]]
+id = 7
+slug = "epic-bulk-csv-issuance"
+title = "Bulk CSV issuance"
+description = "An operator uploads a CSV of up to 500 rows and gets one certificate and one share link per row, inside the time budget."
+covers = ["CAP-4"]
+okrs = ["OKR-5"]
+after = [
+  { epic = 6, needs = "templates and the issue-from-template flow" },
+]
+
+[[epic]]
+id = 8
+slug = "epic-mcp-server"
+title = "MCP server"
+description = "An operator's AI agent issues and verifies certificates and lists templates with a scoped key, and can do nothing beyond that key's scopes."
+covers = ["CAP-5"]
+okrs = []
+after = [
+  { epic = 2, needs = "scoped API keys" },
+  { epic = 6, needs = "templates to list and issue from" },
+]
+
+[[epic]]
+id = 9
+slug = "epic-self-host-stack-and-guide"
+title = "Self-host stack and guide"
+description = "An operator goes from a clean checkout to a running issuer on their own server, wallet and domain by following only the README."
+covers = ["CAP-6"]
+okrs = ["OKR-2"]
+after = [
+  { epic = 1, needs = "the api and off-chain issuance" },
+  { epic = 2, needs = "operator sign-in" },
+  { epic = 3, needs = "the verify page to serve over HTTPS" },
+  { epic = 4, needs = "the key and domain change commands the guide documents" },
+  { epic = 5, needs = "the relayer and on-chain issuance" },
+  { epic = 6, needs = "the dashboard issuing flow" },
+]
+
+[[epic]]
+id = 11
+slug = "epic-recipient-data-erasure"
+title = "Recipient data erasure"
+description = "An admin deletes a recipient's personal data on request, and the certificate still verifies."
+covers = ["CAP-4", "CAP-11"]
+okrs = []
+after = [
+  { epic = 1, needs = "the separate recipient record and the signed document that survives it" },
+  { epic = 2, needs = "admin sign-in and the `admin` scope" },
+  { epic = 3, needs = "the verify page and the cache to purge" },
+]
+
+[[epic]]
+id = 10
+slug = "epic-open-source-readiness-and-hardening"
+title = "Open source readiness and hardening to 1.0"
+description = "Anyone can trust, adopt and contribute to a signed v1.0.0 with no known critical or high security finding."
+covers = ["CAP-7"]
+okrs = ["OKR-1", "OKR-2"]
+after = [
+  { epic = 1, needs = "the credential, the api and the `verify` package" },
+  { epic = 2, needs = "operator access" },
+  { epic = 3, needs = "the verify page" },
+  { epic = 4, needs = "revocation and identity history" },
+  { epic = 5, needs = "on-chain issuance" },
+  { epic = 6, needs = "templates and single issuance" },
+  { epic = 7, needs = "bulk issuance" },
+  { epic = 8, needs = "the MCP server" },
+  { epic = 9, needs = "the release-check run on a fresh server" },
+  { epic = 11, needs = "recipient erasure" },
+]

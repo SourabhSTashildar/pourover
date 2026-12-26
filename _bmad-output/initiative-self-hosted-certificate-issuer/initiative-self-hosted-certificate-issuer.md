@@ -76,6 +76,12 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Non-goal: platform-specific deployments (Amplify, Vercel, Supabase, ECS, Kubernetes) and deployment pipelines for operators.
 - Non-goal: external badge image URLs, SVG badges and un-revoking a certificate.
 - Non-goal: an issuance cap. Phase 2 revisits caps for the hosted platform.
+- Touch point: Unstoppable Domains resolution — reverse lookup of the signing address; owner: epic-sign-and-verify-one-credential.
+- Touch point: Google OAuth — operator sign-in; owner: epic-operator-access.
+- Touch point: EVM chain, EAS contracts and the alert webhook — attestations, revokes, reads and the low-balance alert; owner: epic-on-chain-issuance.
+- Touch point: AI agents through MCP — tool calls with a scoped key; owner: epic-mcp-server.
+- Touch point: Postgres and two Redis instances — run by the operator; owner: epic-self-host-stack-and-guide.
+- Touch point: GitHub and GHCR — star and download counts; owner: epic-open-source-readiness-and-hardening.
 
 ## References
 
@@ -114,6 +120,7 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-25 — After a key leak, certificates recorded before the leak stay valid with a warning, and later ones are invalid and reissued. The recorded time decides, never the date in the certificate (spine AD-21), decided by the user.
 - Decision: 2026-12-25 — INV-5 is reworded to cover past issuer identities, approved by the user.
 - Decision: 2026-12-25 — The README states that the operator is the data controller for the recipient data they hold, and that nothing in the project is legal advice. The user approved the wording (closes PRD OQ-3).
+- Decision: 2026-12-25 — The initiative is sliced into the PRD's eleven epics with their names, scope and dependencies unchanged. The build order is E01 to E09, then E11, then E10, because the 1.0 release needs every other epic.
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
