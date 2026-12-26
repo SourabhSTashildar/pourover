@@ -2,7 +2,7 @@
 title: "Architecture Spine: Self-hosted open source certificate issuer (MVP)"
 template: arch-spine
 label: "Architecture Spine"
-version: 1.2.0
+version: 1.3.0
 status: final
 created: 2026-12-20
 updated: 2026-12-27
@@ -154,7 +154,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-5 — Three-state verification
 - **Binds:** CAP-3
 - **Prevents:** an outage reading as a forgery, or worse, as valid.
-- **Rule:** Verification returns `valid`, `invalid` or `indeterminate`. Only a definitive negative (bad signature, an issuer identity that fails AD-21, a missing or mismatched attestation, revoked) is `invalid`. Erased recipient details are not a negative and not an outage, so they do not change the result (AD-19). An unreachable dependency is `indeterminate`, is never cached, and is never shown as `valid`.
+- **Rule:** Verification returns `valid`, `invalid` or `indeterminate`. Only a definitive negative (bad signature, stored recipient data that does not reproduce the commitment, an issuer identity that fails AD-21, a missing or mismatched attestation, revoked) is `invalid`. Erased recipient details are not a negative and not an outage, so they do not change the result (AD-19). An unreachable dependency is `indeterminate`, is never cached, and is never shown as `valid`.
 - **Why:** This amends INV-5, which has two outcomes.
 
 ### AD-6 — Relayer is a singleton with a recorded lifecycle
@@ -190,7 +190,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-10 — Public read surface: minimum disclosure and bounded cost
 - **Binds:** CAP-3
 - **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC or Unstoppable Domains calls from anonymous traffic.
-- **Rule:** The public DTO is an explicit allow-list: certificate id, title, description, recipient name, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
+- **Rule:** The public DTO is an explicit allow-list: verification result, certificate id, title, description, recipient name, public metadata, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name, the public metadata and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
 - **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost an RPC call and a rate-limited Unstoppable Domains call, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
 
 ### AD-11 — Two Redis instances

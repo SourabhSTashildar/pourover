@@ -3,7 +3,7 @@ title: "Epic PRD: Sign and verify one credential (E01)"
 template: prd-epic
 label: "Epic PRD"
 version: 1.2.0
-status: draft
+status: final
 created: 2026-12-27
 updated: 2026-12-27
 sources:
@@ -59,6 +59,8 @@ sources:
 | The operator may set a past issue date, never a future one | Verify also shows the recorded time, so a backdated certificate is visible as such |
 | Issuing stops while the domain lookup is down | Every issue request checks the domain live |
 | The signed document has an optional description | It is tamper-evident from version 1, and it is public |
+| The verify response shows public metadata | The operator marks it public on purpose, and private is the default |
+| Recipient data that no longer matches the signed commitment makes a certificate `invalid` | A name changed in the database cannot show as `valid` |
 
 ## Journeys and flows
 
@@ -130,7 +132,7 @@ flowchart TD
 - **E01-REQ-01 — Settings check:** WHEN the api starts, the api shall validate its configuration before it accepts a request.
 - **E01-REQ-02 — Bad settings:** IF the configuration is invalid, THEN the api shall stop with an error that names each invalid setting.
 - **E01-REQ-03 — Secrets in errors:** The api shall never show the value of a secret setting in an error.
-- **E01-REQ-04 — Unproven start:** IF the configured domain is not proven at start, THEN the api shall start with issuing refused. [ASSUMPTION: the api still starts, so that verify keeps working.]
+- **E01-REQ-04 — Unproven start:** IF the configured domain is not proven at start, THEN the api shall start with issuing refused.
 - **E01-REQ-05 — Identity record:** WHEN reverse resolution first proves the configured domain and signing address, the api shall record the pair as the active issuer identity with the time of proof.
 - **E01-REQ-06 — Changed settings:** IF the configured domain and signing address differ from the active issuer identity, THEN the api shall refuse every issue request without changing the recorded identity.
 
@@ -159,7 +161,7 @@ flowchart TD
 - **E01-REQ-24 — Recipient record:** The api shall store the recipient name, identifier, lookup hash, salt and metadata only in the recipient record.
 - **E01-REQ-25 — Issue response:** WHEN the api has stored the certificate, the api shall return the certificate id and the credential file.
 - **E01-REQ-26 — Storage failure:** IF the api cannot store the certificate, THEN the api shall return an error without a certificate id or credential file.
-- **E01-REQ-27 — File again:** WHEN a caller with a valid API key requests the credential file of a certificate, the api shall return the file. [ASSUMPTION: E01 includes this, because the PRD says the API returns the file.]
+- **E01-REQ-27 — File again:** WHEN a caller with a valid API key requests the credential file of a certificate, the api shall return the file.
 - **E01-REQ-28 — Safe repeat:** WHEN an issue request repeats an earlier idempotency key with the same content, the api shall return the first certificate.
 - **E01-REQ-29 — Key reuse:** IF an issue request repeats an idempotency key with different content, THEN the api shall reject the request.
 - **E01-REQ-30 — Idempotency privacy:** The api shall keep recipient data, and any hash of it, out of the idempotency record.
@@ -171,14 +173,14 @@ flowchart TD
 - **E01-REQ-33 — Open access:** The api shall accept a verify request without an API key.
 - **E01-REQ-34 — Valid:** WHEN the signature, recipient data and issuer checks all pass, the api shall report `valid`.
 - **E01-REQ-35 — Bad signature:** IF the signature does not match the stored signed document and signing address, THEN the api shall report `invalid`.
-- **E01-REQ-36 — Altered recipient:** IF the stored recipient data does not reproduce the recipient commitment, THEN the api shall report `invalid`. [ASSUMPTION: the spine names this check only for the `verify` package. Without it, a name changed in the database would show as `valid`.]
+- **E01-REQ-36 — Altered recipient:** IF the stored recipient data does not reproduce the recipient commitment, THEN the api shall report `invalid`.
 - **E01-REQ-37 — Unknown issuer:** IF the certificate's domain and signing address are not the active issuer identity, THEN the api shall report `invalid`.
 - **E01-REQ-38 — Domain mismatch:** IF live reverse resolution of the signing address returns another domain or no domain, THEN the api shall report `invalid`.
 - **E01-REQ-39 — Lookup down at verify:** IF the domain resolver gives no usable answer within 5 seconds and no other check fails, THEN the api shall report `indeterminate`.
 - **E01-REQ-40 — Failure wins:** IF a check fails while the domain resolver is unreachable, THEN the api shall report `invalid`.
 - **E01-REQ-41 — Notice:** IF the result is `invalid` or `indeterminate`, THEN the api shall return a fixed notice that names the check that failed or did not run.
 - **E01-REQ-42 — No stale copies:** The api shall tell clients and proxies to revalidate every verify response.
-- **E01-REQ-43 — Allowed fields:** The api shall return only the verification result and the public allow-list of spine AD-10 in a verify response.
+- **E01-REQ-43 — Allowed fields:** The api shall return only the fields in the public allow-list of spine AD-10 in a verify response.
 - **E01-REQ-44 — Two dates:** The api shall return the issue date and the recorded time as separate fields.
 - **E01-REQ-45 — Not found:** IF no certificate has the requested id, THEN the api shall return a not-found error without a verification result.
 - **E01-REQ-46 — Malformed id:** IF the certificate id is malformed, THEN the api shall return a request error without a verification result.
@@ -227,9 +229,9 @@ This closes the initiative PRD's question on credential fields (OQ-6). The techn
 | Personal part | Public metadata, private metadata | No | 16 KB each |
 | Personal part | Salt | Set by the api | — |
 
-[ASSUMPTION: all six numeric limits. 320 characters fits the longest email address.]
+The user confirmed the limits on 2026-12-27. 320 characters fits the longest email address.
 
-**Version rules.** [ASSUMPTION: proposed here, not yet confirmed.]
+**Version rules.** Confirmed by the user on 2026-12-27.
 
 - Adding, removing or renaming a signed field, or changing its meaning, raises the version by one.
 - An issued certificate keeps its version. Nothing is re-signed.
@@ -242,21 +244,21 @@ This closes the initiative PRD's question on credential fields (OQ-6). The techn
 | Metadata sent without saying public or private | Stores it as private | Spine AD-10 |
 | Two identical requests with no idempotency key | Issues two certificates | — |
 | Two requests with the same idempotency key at the same moment | Issues one certificate and returns it to both | E01-REQ-28 |
-| An idempotency key used months ago | Still honoured. Keys do not expire, because E07 needs a re-upload to issue nothing twice [ASSUMPTION] | E01-REQ-28 |
+| An idempotency key used months ago | Still honoured. Keys do not expire, because E07 needs a re-upload to issue nothing twice | E01-REQ-28 |
 | Unstoppable Domains answers "too many requests" or a server error | Not a usable answer, so it counts as unreachable | E01-REQ-19, E01-REQ-39 |
 | Unstoppable Domains answers that the address has no domain | A definite answer, so the issuer check fails | E01-REQ-18, E01-REQ-38 |
 | Domain and wallet match, but in different letter case | Treated as the same | E01-REQ-17, E01-REQ-38 |
-| Identifier written as ` Maya@Example.com ` | Stored as typed. The lookup hash uses the trimmed, lower-case form, so E11 can find it [ASSUMPTION] | E01-REQ-24 |
-| Operator in India issues at 03:00 local time | "Today" is the UTC date, so the default is the day before, and the local date is refused as future [ASSUMPTION: UTC, the project's time convention] | E01-REQ-14, E01-REQ-16 |
+| Identifier written as ` Maya@Example.com ` | Stored as typed. The lookup hash uses the trimmed, lower-case form, so E11 can find it | E01-REQ-24 |
+| Operator in India issues at 03:00 local time | "Today" is the UTC date, so the default is the day before, and the local date is refused as future | E01-REQ-14, E01-REQ-16 |
 | A name typed in the title or description | Signed, public and kept after erasure. The API documentation warns about it | E01-REQ-20 |
 | The operator changes the domain or key before E04 exists | Issuing stops. Older certificates stay `valid` only while the old address still resolves to the old domain | E01-REQ-06, E01-REQ-38 |
 | The certificate id is unknown, or is not an id at all | An error, not a verification result | E01-REQ-45, E01-REQ-46 |
-| The database is down | A service error, not a verification result, because the api cannot tell whether the certificate exists [ASSUMPTION] | E01-REQ-47 |
+| The database is down | A service error, not a verification result, because the api cannot tell whether the certificate exists | E01-REQ-47 |
 | Someone sends a credential file to the api | Refused. The package validates files, and the api never stores one (spine AD-2) | E01-REQ-48 |
 | The package meets a newer credential version, or a file that is not a credential | An error, not a verification result | E01-REQ-52, E01-REQ-53 |
 | A certificate was signed but storing it failed | The caller gets an error and no file, and may retry | E01-REQ-26 |
 
-**Certificate states.** This epic fixes the names for E04 and E05: `queued` (on-chain, waiting for the relayer), `issued` and `revoked`. E01 uses only `issued`. [ASSUMPTION: the PRD's proposed names, kept as they are.]
+**Certificate states.** This epic fixes the names for E04 and E05: `queued` (on-chain, waiting for the relayer), `issued` and `revoked`. E01 uses only `issued`.
 
 ## Instrumentation
 
@@ -313,22 +315,18 @@ sequenceDiagram
 
 ## Changes to the parent
 
-**Applied on 2026-12-27, from the user's four decisions.**
+**Applied on 2026-12-27, from the user's decisions.**
 
 | Document | Change | Also affects |
 | --- | --- | --- |
 | Spine AD-2 | The signed document gains an optional description. The field list now points here | E05, E06 |
-| Spine AD-10 | The public allow-list gains the description | E03 |
+| Spine AD-5 | Recipient data that does not match the commitment is a definite failure | E03, E11 |
+| Spine AD-10 | The public allow-list gains the verification result, the description and public metadata | E03 |
 | Spine AD-19 | A name typed in a description survives erasure, as in a title | E11 |
 | Spine AD-21 | Issuing checks the domain live on every request, and stops while the lookup is down | E05, E07 |
 | Spine deferred decisions | The credential field list is decided | — |
 | Initiative PRD | The question on credential fields (OQ-6) is closed | — |
 | Initiative | The decisions are recorded with their date | — |
-
-**Proposed, waiting for the user's yes.**
-
-- Spine AD-5: add "recipient data that does not match the commitment" to the definite failures (E01-REQ-36).
-- Spine AD-10: add the verification result to the allow-list. The list does not name it today, so a strict contract test would reject it (E01-REQ-43).
 
 **For Sofia.** The epic ticket still lists the credential fields as open. She closes it when she refines the epic.
 
@@ -372,9 +370,7 @@ No requirement, OKR measurement or binding invariant is uncovered.
 
 ## Open questions
 
-| ID | Question | Owner | Needed by | Blocks |
-| --- | --- | --- | --- | --- |
-| E01-OQ-1 **Public metadata** | Does the verify response show public metadata? The spine splits metadata into public and private, but its allow-list names neither. Until this is answered, the response leaves it out | The user | Before S5 | E01-REQ-43 |
+None are open for this epic. E01-OQ-1 (public metadata) is closed: the verify response shows it (the user, 2026-12-27).
 
 **For other epics.**
 

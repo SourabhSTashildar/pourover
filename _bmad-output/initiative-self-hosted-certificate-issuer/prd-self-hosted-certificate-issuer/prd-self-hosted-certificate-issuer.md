@@ -2,7 +2,7 @@
 title: "PRD: Self-hosted open source certificate issuer (MVP)"
 template: prd
 label: "Initiative PRD"
-version: 1.7.0
+version: 1.8.0
 status: final
 created: 2026-12-20
 updated: 2026-12-27
@@ -120,7 +120,7 @@ Carried from [the initiative](../initiative-self-hosted-certificate-issuer.md#in
 
 | Noun | What it is | States | Record held by |
 | --- | --- | --- | --- |
-| Certificate | One issued certificate, off-chain or on-chain | queued (on-chain, awaiting relayer), issued, revoked [ASSUMPTION: E01 fixes the names, E04 and E05 reuse them] | Postgres |
+| Certificate | One issued certificate, off-chain or on-chain | queued (on-chain, awaiting relayer), issued, revoked. E01 fixes these names, and E04 and E05 reuse them | Postgres |
 | Credential | A signed EIP-712 document with a version and no personal data, plus the personal part it commits to. It is the source of truth | immutable | Postgres `certificate` row (signed document) and `recipient` row (personal part), and the recipient's file (both) |
 | Recipient | The person's name, identifier, lookup hash, salt and metadata | present, erased | Postgres `recipient` row |
 | Template | Name, title, description, badge image and default public metadata | active | Postgres |
@@ -316,7 +316,7 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | --- | --- | --- |
 | OQ-2 **Node floors** | Confirmed (spine AD-18) | The user, 2026-12-25 |
 | OQ-3 **Legal statement** | The README says the operator is the data controller for the recipient data they hold, and that nothing in the project is legal advice. The user approved the wording | The user, 2026-12-25 |
-| OQ-6 **Credential fields** | The signed fields, with an optional description, and the version rules are in the [E01 Epic PRD](../tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md#credential-version-1). The numeric limits and version rules there are proposals until the user confirms them | The user (fields), 2026-12-27 |
+| OQ-6 **Credential fields** | The signed fields, with an optional description, and the version rules are in the [E01 Epic PRD](../tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md#credential-version-1). | The user, 2026-12-27 |
 | OQ-12 **Proof after erasure** | The signed document, its hash, the signature and the signing address stay on the certificate. None of it holds personal data or lets anyone test guessed names. The result stays valid, and a file the recipient kept still validates (spine AD-2, AD-3 and AD-19) | The user, 2026-12-25 |
 | OQ-13 **Key or domain change** | Certificates are checked against a list of issuer identities. A recorded change keeps older certificates valid. After a leak, only certificates recorded before it stay valid (INV-5, spine AD-21) | The user, 2026-12-25 |
 
