@@ -8,7 +8,7 @@ okrs: []
 invariants: [INV-1, INV-6]
 context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: []
-refined: false
+refined: true
 hitl: true
 risk: high
 ---
@@ -77,4 +77,4 @@ Verify: Start the api with a domain that points to the wallet and see one active
 ## Notes
 
 - Extra check (high risk): run the secret search on the CI logs too, not only on the api's output.
-- Assumption: This story pins by digest only the images it uses. Redis, Caddy and the release images are pinned by the epics that add them.
+- Decision: 2026-12-27 — (user) This story pins by digest only the images it uses. Redis, Caddy and the release images are pinned by the epics that add them.

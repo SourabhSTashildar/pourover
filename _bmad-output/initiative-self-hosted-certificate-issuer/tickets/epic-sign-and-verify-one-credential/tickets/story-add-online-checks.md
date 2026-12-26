@@ -8,7 +8,7 @@ okrs: []
 invariants: [INV-7]
 context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: [5, 6]
-refined: false
+refined: true
 hitl: false
 risk: medium
 ---
