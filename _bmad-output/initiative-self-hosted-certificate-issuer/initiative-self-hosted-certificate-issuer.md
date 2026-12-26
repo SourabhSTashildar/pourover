@@ -121,6 +121,10 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-25 — INV-5 is reworded to cover past issuer identities, approved by the user.
 - Decision: 2026-12-25 — The README states that the operator is the data controller for the recipient data they hold, and that nothing in the project is legal advice. The user approved the wording (closes PRD OQ-3).
 - Decision: 2026-12-25 — The initiative is sliced into the PRD's eleven epics with their names, scope and dependencies unchanged. The build order is E01 to E09, then E11, then E10, because the 1.0 release needs every other epic.
+- Decision: 2026-12-27 — From the E01 Epic PRD: the signed document has an optional description, which is public and survives erasure (spine AD-2, AD-10 and AD-19, closes PRD OQ-6), decided by the user.
+- Decision: 2026-12-27 — From the E01 Epic PRD: an operator may set a past issue date but not a future one, and verify also shows the recorded time, decided by the user.
+- Decision: 2026-12-27 — From the E01 Epic PRD: every issue request checks the issuer domain live, and issuing stops while the lookup is down (spine AD-21), decided by the user.
+- Decision: 2026-12-27 — E01 aims for the Good band of OKR-4, decided by the user.
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.
@@ -132,4 +136,4 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Open question: What does verify report for an on-chain certificate the relayer has not confirmed? Owner: E05 with E03, before the verify story.
 - Open question: Which EC2 instance size, test data and load-test tool do the OKR-3 to OKR-5 measurements use? Owner: E09, before the first release candidate.
 - Open question: Does MCP expose a revoke tool? Owner: E08.
-- Open question: Epic-level details (credential fields, confirmation depth, access details, verify limits, screens and CSV columns) are OQ-6 to OQ-10 in the PRD. Owner: the epic each row names.
+- Open question: Epic-level details (confirmation depth, access details, verify limits, screens and CSV columns) are OQ-7 to OQ-10 in the PRD. Owner: the epic each row names.

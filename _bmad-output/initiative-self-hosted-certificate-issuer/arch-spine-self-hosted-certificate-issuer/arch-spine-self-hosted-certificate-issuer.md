@@ -2,10 +2,10 @@
 title: "Architecture Spine: Self-hosted open source certificate issuer (MVP)"
 template: arch-spine
 label: "Architecture Spine"
-version: 1.1.0
+version: 1.2.0
 status: final
 created: 2026-12-20
-updated: 2026-12-25
+updated: 2026-12-27
 sources:
   - ../initiative-self-hosted-certificate-issuer.md
   - ../../../PROJECT_PLAN.md
@@ -123,14 +123,14 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 
     | Part | Holds | Stored in |
     | --- | --- | --- |
-    | Signed document (EIP-712) | `credentialVersion`, certificate id, title, issue date, issuer domain and address, `badgeImageHash`, and `recipientCommitment` (AD-3). No personal data | `certificate` row, with its hash, the signature and the signing address |
+    | Signed document (EIP-712) | `credentialVersion`, certificate id, title, optional description, issue date, issuer domain and address, `badgeImageHash`, and `recipientCommitment` (AD-3). No personal data | `certificate` row, with its hash, the signature and the signing address |
     | Personal part | Name, identifier, metadata and salt, which together reproduce the commitment | `recipient` row |
 
   - The credential file is both parts plus the signature. The api assembles it for the operator, and never accepts or stores one sent back to it.
   - A `packages/credential` library (viem only, no Nest, no database) validates a file offline: the signature covers the signed document, and the personal part reproduces the commitment.
   - Revocation and issuer checks are optional online steps. Without them the library reports `revocationChecked: false` and `issuerChecked: false`, because a leaked key can sign a file that passes offline.
   - An online check by certificate id also compares the document hash with the one in the verify response, so a forged file cannot borrow a genuine id.
-- **Why:** Pipelines and serverless verifiers can adopt it. The database becomes an index. The issuer itself is not promised serverless. Signing a commitment instead of the name keeps the signature fully checkable after erasure (AD-19). The exact field list stays with the CAP-1 epic, within this split.
+- **Why:** Pipelines and serverless verifiers can adopt it. The database becomes an index. The issuer itself is not promised serverless. Signing a commitment instead of the name keeps the signature fully checkable after erasure (AD-19). The exact field list and version rules are in the [E01 Epic PRD](../tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md#credential-version-1), within this split (the optional description is a user decision, 2026-12-27).
 
 ### AD-3 — Personal data stays off-chain and erasable
 - **Binds:** CAP-1, CAP-2, CAP-3
@@ -190,7 +190,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-10 — Public read surface: minimum disclosure and bounded cost
 - **Binds:** CAP-3
 - **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC or Unstoppable Domains calls from anonymous traffic.
-- **Rule:** The public DTO is an explicit allow-list: certificate id, title, recipient name, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
+- **Rule:** The public DTO is an explicit allow-list: certificate id, title, description, recipient name, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
 - **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost an RPC call and a rate-limited Unstoppable Domains call, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
 
 ### AD-11 — Two Redis instances
@@ -259,7 +259,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
   - Erasure does not revoke. Revocation is a separate action.
   - Find-by-identifier uses a keyed HMAC lookup hash (secret `RECIPIENT_LOOKUP_KEY`), never a plaintext index. The hash is never written on-chain.
   - Audit events, logs and metrics hold no personal data, so they survive erasure.
-  - Backups keep erased data until they rotate, and the docs say so. The docs also say that erasure cannot recall a credential file or a post that links a name to a share URL, and that a name typed into a certificate title survives erasure.
+  - Backups keep erased data until they rotate, and the docs say so. The docs also say that erasure cannot recall a credential file or a post that links a name to a share URL, and that a name typed into a certificate title or description survives erasure.
   - Removing an operator from the allow-list deletes their `operator` row.
 - **Why:** After erasure the commitment no longer identifies anyone from what this deployment holds (AD-3), while the proof still checks in full. `indeterminate` would wrongly suggest an unreachable service. There is no automatic expiry in the MVP.
 
@@ -279,7 +279,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
   - **Past entry:** not looked up live. The certificate passes only if its recorded time is before the entry's trusted-until time.
   - **Recorded time:** the database time at issuance for an off-chain certificate, and the EAS attestation time for an on-chain one. The issue date in the signed document is never used for this check.
   - **Changes:** two CLI commands retire an identity or mark it compromised. Each appends an audit event and purges cached reverse resolution. The trusted-until time is the moment of change for a retired identity, and the earliest possible leak for a compromised one. It can later move earlier, never later. Marking a key compromised applies to every entry with that address.
-  - **Issuing** needs a proven active identity that matches the configuration. [ASSUMPTION: the first boot records the configured pair, and a changed configuration never retires the old entry by itself.]
+  - **Issuing** needs a proven active identity that matches the configuration. Every issue request checks it by live reverse resolution before signing, and is refused while the resolver is unreachable (user decision, 2026-12-27). [ASSUMPTION: the first boot records the configured pair, and a changed configuration never retires the old entry by itself.]
   - **`verify` package:** a live domain check reports a past key as `invalid`, unless the caller supplies the past identity and recorded time from the operator's verify response. The package never takes them, or the address to fetch them from, out of the credential file.
 
     | Situation | Result |
@@ -437,7 +437,6 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 | Decision | Owner | Revisit when |
 | --- | --- | --- |
 | Table columns and index lists | CAP-1, CAP-2 epics | the epic is sliced |
-| Credential typed-data field list and version rules, within the split fixed in AD-2 | CAP-1 epic | before the first issuance story |
 | Attestation confirmation depth per chain | CAP-2 epic | the relayer story |
 | API key scope matrix, CSRF details and Google callback and session lifetimes | CAP-4 epic | the dashboard login story |
 | Rate-limit numbers and TTLs for the cached proof facts | CAP-3 epic | the verify story |
