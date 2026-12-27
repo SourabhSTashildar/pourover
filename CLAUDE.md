@@ -77,11 +77,11 @@ Versions are verified in the spine's Stack section. A starting point:
 
 ```bash
 nest new apps/api
-npm install @nestjs/typeorm typeorm pg @nestjs/bullmq bullmq ioredis viem @unstoppabledomains/resolution @modelcontextprotocol/sdk openid-client uuid zod pino
+npm install @nestjs/typeorm typeorm pg @nestjs/bullmq bullmq ioredis viem @modelcontextprotocol/sdk openid-client uuid zod pino
 npm install --save-dev node-pg-migrate dependency-cruiser
 ```
 
-The first stories must confirm TypeScript 7 works with the NestJS 12 tooling, that the Unstoppable Domains library has a reverse lookup, and that delegated attestations work on Base and Polygon.
+Use TypeScript 6.0.x and ES modules throughout, because the lint and test tools do not support TypeScript 7 yet. Reverse lookup calls the Unstoppable Domains REST API. Do not add `@unstoppabledomains/resolution`. The E01 technical design (`arch-epic-sign-and-verify-one-credential.md` in the epic folder) holds the credential format, tables and API contract. The first stories must confirm with a live lookup how the API answers for an address with no domain, and that delegated attestations work on Base and Polygon.
 
 ## Configuration
 

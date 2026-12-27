@@ -128,6 +128,8 @@ Operators with their own Unstoppable Domains name and funded wallet issue and pu
 - Decision: 2026-12-27 — The verify response shows public metadata and names the verification result (spine AD-10), decided by the user.
 - Decision: 2026-12-27 — Verify reports `invalid` when the stored recipient data does not match the signed commitment (spine AD-5), decided by the user.
 - Decision: 2026-12-27 — The user confirmed the E01 Epic PRD's assumptions, including the field limits, version rules and the certificate state names `queued`, `issued` and `revoked`, which E04 and E05 reuse.
+- Decision: 2026-12-27 — From the E01 technical design: the domain lookup calls the Unstoppable Domains REST API, not its library. Recipient data is fingerprinted as typed data with metadata in canonical JSON. `Pourover` is the permanent name inside every signature. Decided by the user (E01 design, AD-22 to AD-24).
+- Decision: 2026-12-27 — From the E01 technical design: TypeScript 6.0.3 replaces 7.1.2 until the lint and test tools support 7 (spine Stack, E01 design, AD-28).
 - Parked: Phase 2 hosted service. The platform signs with `sourabhtashildar.u` for customers without a domain, absorbs the gas, and charges a subscription priced to cover it (`PROJECT_PLAN.md` section 7 is the starting point). It will need organisations, billing and quotas. Its own initiative starts after the gate in Done when.
 - Assumption: The operator is the data controller of recipient data, and the project ships tooling and guidance, not legal advice.
 - Assumption: A revoked certificate stays revoked in the MVP.

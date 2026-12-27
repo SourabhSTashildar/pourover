@@ -224,7 +224,7 @@ flowchart LR
 
 ## Epic map
 
-Take E01 first. It is the riskiest path: sign a credential, verify it, and prove the domain through reverse resolution. It also settles whether TypeScript 7 works with the NestJS 12 tooling and whether the Unstoppable Domains library has a reverse lookup.
+Take E01 first. It is the riskiest path: sign a credential, verify it, and prove the domain through reverse resolution. It also confirms, with a live lookup, how Unstoppable Domains answers for an address with and without a domain.
 
 ```mermaid
 flowchart LR
@@ -325,8 +325,8 @@ Owns CAP-11 and the erase action of CAP-4. An admin deletes a recipient's person
 | Risk | What is done |
 | --- | --- |
 | A leaked signing key lets an attacker issue as the operator, revoke genuine on-chain certificates, and take the domain if the same wallet owns it | INV-1 and scoped keys now. The operator marks the key compromised, and certificates recorded since the leak turn invalid (spine AD-21). AD-7 (a separate gas wallet) and a KMS signer are proposed or deferred |
-| The Unstoppable Domains library may lack a reverse lookup | E01's first story checks it. The fallback is its REST API behind the `IdentityResolver` port |
-| TypeScript 7 may not work with the NestJS 12 tooling | The scaffold story checks it and falls back to an older line |
+| The Unstoppable Domains REST API does not document its answer for an address with no domain | E01's first story checks it with a live lookup. Until then, an unclear answer counts as an outage, never as "no domain" |
+| TypeScript 7 does not work with the lint and test tools yet | The project uses TypeScript 6.0.3 until they support it |
 | Delegated attestations may not work on Base or Polygon | E05's first story proves it on a local node before the epic builds on it |
 | A company deploys behind a firewall, and verify cannot reach Unstoppable Domains or the RPC | Verify reports indeterminate (INV-7). The guide lists the outbound hosts the stack needs |
 | After a key or domain change, verifiers rely on the operator's record that the old link was once proven | The verify result says the key is retired or compromised. Recorded proof is the only option, because Unstoppable Domains wipes the old link |
