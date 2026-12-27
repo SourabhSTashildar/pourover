@@ -172,7 +172,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-8 — viem is the only chain library [ADOPTED]
 - **Binds:** CAP-1, CAP-2, CAP-3
 - **Prevents:** two web3 stacks and a larger supply-chain surface.
-- **Rule:** All signing, contract calls and ABI encoding use viem behind `ChainClient`. The runtime does not depend on `@ethereum-attestation-service/eas-sdk`. A small EAS ABI wrapper is ours.
+- **Rule:** All signing, contract calls and ABI encoding use viem behind `ChainClient`. The reverse lookup also uses viem, behind `IdentityResolver` (AD-21). The runtime does not depend on `@ethereum-attestation-service/eas-sdk`. A small EAS ABI wrapper is ours.
 - **Why:** Verified: eas-sdk 2.10.0 depends on both ethers ^6.13.2 and viem ^2.19.2. Cost: we maintain schema encoding and the ABI wrapper.
 
 ### AD-9 — Operator access: Google login for people, API keys for programs
@@ -189,9 +189,9 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 
 ### AD-10 — Public read surface: minimum disclosure and bounded cost
 - **Binds:** CAP-3
-- **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC or Unstoppable Domains calls from anonymous traffic.
+- **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC calls from anonymous traffic.
 - **Rule:** The public DTO is an explicit allow-list: verification result, certificate id, title, description, recipient name, public metadata, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name, the public metadata and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
-- **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost an RPC call and a rate-limited Unstoppable Domains call, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
+- **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost several RPC calls against the operator's quota, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
 
 ### AD-11 — Two Redis instances
 - **Binds:** CAP-2, CAP-3
@@ -275,7 +275,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 - **Rule** (user decision, 2026-12-25):
   - **History:** the `identity` context keeps a list of issuer identities. Each entry is a domain and signing address pair, when reverse resolution proved it, its status (`active`, `retired`, `compromised`) and a trusted-until time. At most one is active. The list never holds a private key.
   - **On the certificate:** each certificate stores the domain and signing address it was issued with, and is checked against that entry, not against the current configuration.
-  - **Active entry:** checked by live reverse resolution. A mismatch is `invalid`, and an unreachable resolver is `indeterminate` (INV-7).
+  - **Active entry:** checked by live reverse resolution. The lookup reads the Unstoppable Domains registry contracts on Ethereum, Polygon and Base, with no API key. A match on any chain passes. A mismatch needs an answer from all three and is `invalid`. No match with a silent chain means the resolver is unreachable, which is `indeterminate` (INV-7). Addresses and rules are in the [E01 design](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md), AD-24.
   - **Past entry:** not looked up live. The certificate passes only if its recorded time is before the entry's trusted-until time.
   - **Recorded time:** the database time at issuance for an off-chain certificate, and the EAS attestation time for an on-chain one. The issue date in the signed document is never used for this check.
   - **Changes:** two CLI commands retire an identity or mark it compromised. Each appends an audit event and purges cached reverse resolution. The trusted-until time is the moment of change for a retired identity, and the earliest possible leak for a compromised one. It can later move earlier, never later. Marking a key compromised applies to every entry with that address.
@@ -342,7 +342,7 @@ Verified against the npm registry and the Node.js download index on 2026-12-20. 
 | `dependency-cruiser` | 18.9.1 |
 | `typescript` | 6.0.3. TypeScript 7 is outside the supported range of `ts-jest` and `typescript-eslint` (E01 design, AD-28) |
 
-Not pinned here: PostgreSQL major, the Redis or Valkey image, the Caddy image, and Docker base images. The scaffold story pins them by digest. Reverse lookup calls the Unstoppable Domains REST API behind `IdentityResolver`, not `@unstoppabledomains/resolution` (user decision, 2026-12-27, E01 design, AD-24).
+Not pinned here: PostgreSQL major, the Redis or Valkey image, the Caddy image, and Docker base images. The scaffold story pins them by digest. Reverse lookup needs no library beyond viem. The project does not use `@unstoppabledomains/resolution` or the Unstoppable Domains REST API, whose keys new operators cannot get (E01 design, AD-24).
 
 ## Structural seed and operations
 
@@ -361,7 +361,7 @@ flowchart LR
   R --> PG
   R --> CH["EVM chain with EAS"]
   A --> CH
-  A --> UD["Unstoppable Domains resolution"]
+  A --> UD["Unstoppable Domains registries on Ethereum, Polygon and Base"]
   M["migrator: one-shot job"] --> PG
 ```
 

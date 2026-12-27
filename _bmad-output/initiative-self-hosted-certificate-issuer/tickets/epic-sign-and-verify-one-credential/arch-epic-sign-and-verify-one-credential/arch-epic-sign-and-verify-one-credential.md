@@ -52,7 +52,10 @@ The repository holds no application code, so there is nothing to extend. These f
 | TypeScript 7 | Outside the declared range of `ts-jest` 29.4.16 (`<7`) and `typescript-eslint` 8.77.0 (`<6.1.0`). `@nestjs/cli` 12.1.0 itself depends on `~6.0.2` |
 | TypeScript 6.0.3 with NestJS 12.7.6 and Jest 30.5.2 | A NestJS test passes on Node 24.21.0 when the workspace is ESM and Jest runs with `--experimental-vm-modules`. The same test compiled to CommonJS fails, because NestJS 12 ships as ESM only |
 | `@unstoppabledomains/resolution` 9.3.3 | Has `reverse(address)`. It falls back to ENS, so it can return a name that is not an Unstoppable Domains name. It depends on `elliptic`, which has an open advisory (GHSA-848j-6mx2-7j84) with no non-breaking fix |
-| Unstoppable Domains REST API | Reverse lookup exists for one address (`GET /resolve/reverse/{address}`) and for a list (`POST /resolve/reverse/query`). Documented limit: 20 calls per second per key. The documentation does not state the answer for an address with no reverse record. Only the list call is documented as limited to Unstoppable Domains names |
+| Unstoppable Domains REST API | Needs an API key that new operators cannot get: the dashboard that issued keys answers 410 Gone |
+| Unstoppable Domains registry contracts | `reverseNameOf(address)` needs no key. It returned `jim-unstoppable.x` on Polygon and a real `.u` name on Base. It returned an empty string for addresses with no record on Ethereum, Polygon and Base, as their documentation says. No Ethereum match was found to test |
+| Registry addresses | [Their guide](https://docs.unstoppabledomains.com/web3/smart-contracts/quick-start/reverse-resolve-domains) and `uns-config.json` in `@unstoppabledomains/resolution` 9.3.3 give the same address on all three chains |
+| Lookup time | 20 lookups, each asking all three chains at once, took 0.2 to 1.2 s through free public RPC endpoints from a development machine |
 
 ## Story seam contracts
 
@@ -135,12 +138,22 @@ An unknown field inside `document` is an error because the signature does not co
 | --- | --- |
 | `canonicalJson`, `commitRecipient`, `hashDocument`, `credentialTypedData` | Issue a certificate |
 | `checkSignature`, `checkRecipient` | Verify by id, and `verifyCredential` |
+| `createRegistryResolver({ ethereum, polygon, base })`, which takes one RPC address per chain and returns a `DomainResolver` | Prove my domain, and developers who want the issuer check |
 | `verifyCredential(file, options?)` | Developers |
 
 ```ts
+type Chain = 'ethereum' | 'polygon' | 'base';
+
+type DomainLookup =
+  | { kind: 'match' }
+  | { kind: 'mismatch'; found: string[] }        // every chain answered, none with this domain
+  | { kind: 'unreachable'; silentChains: Chain[] };  // no match, and at least one chain gave no answer
+
+/** Does this address resolve to this domain? A rejection counts as unreachable. */
+type DomainResolver = (address: string, domain: string) => Promise<DomainLookup>;
+
 interface VerifyOptions {
-  /** Resolves to null when the address definitely has no domain. Rejects when there is no answer. */
-  resolveDomain?: (address: string) => Promise<string | null>;
+  resolver?: DomainResolver;
   /** The operator's API base address, for example https://certs.example.com/api/v1 */
   operatorApiUrl?: string;
 }
@@ -175,7 +188,7 @@ A plain `404` is `no_answer`, because a wrong address or a proxy can also send o
 
 | Port | Contract | Stories |
 | --- | --- | --- |
-| `IdentityResolver` | `reverse(address)` returns `{ kind: 'domain', domain }`, `{ kind: 'none' }` or `{ kind: 'unreachable', reason }`. It never throws for a network or provider failure | Prove my domain, Issue a certificate, Verify by id |
+| `IdentityResolver` | `check(address, domain)` returns the `DomainLookup` above. It never throws for a network or provider failure. The adapter wraps `createRegistryResolver` | Prove my domain, Issue a certificate, Verify by id |
 | `Signer` | `address()` and `signDocument(document)`. No method returns the key | Prove my domain, Issue a certificate |
 | `CredentialScheme` | Commit, hash and check, implemented with `packages/credential` | Issue a certificate, Verify by id |
 | `Authenticator` | Bearer value in, `{ apiKeyId, scopes }` or a rejection out | Get my first admin key onward |
@@ -191,11 +204,11 @@ A plain `404` is `no_answer`, because a wrong address or a proxy can also send o
 | `FORBIDDEN` | 403 | The key lacks the scope |
 | `CERTIFICATE_NOT_FOUND` | 404 | No certificate has this id |
 | `METHOD_NOT_ALLOWED` | 405 | Anything but `GET` on the verify path, so a posted credential file is refused |
-| `ISSUER_NOT_PROVEN` | 409 | The lookup returned another domain or none |
+| `ISSUER_NOT_PROVEN` | 409 | All three chains answered, and none returned the domain |
 | `ISSUER_CHANGED` | 409 | The settings differ from the active issuer identity |
 | `IDEMPOTENCY_KEY_REUSED` | 422 | Same key, different content |
 | `INTERNAL_ERROR` | 500 | Anything unexpected |
-| `RESOLVER_UNAVAILABLE` | 503 | No usable answer while issuing. Sends `Retry-After` |
+| `RESOLVER_UNAVAILABLE` | 503 | No match, and at least one chain gave no answer, while issuing. Sends `Retry-After` |
 | `DATABASE_UNAVAILABLE` | 503 | The database cannot be read or written |
 
 Verify notices use fixed codes: `SIGNATURE_MISMATCH`, `RECIPIENT_MISMATCH`, `ISSUER_NOT_RECOGNISED`, `ISSUER_DOMAIN_MISMATCH` and `ISSUER_CHECK_UNAVAILABLE`.
@@ -210,8 +223,7 @@ Verify notices use fixed codes: `SIGNATURE_MISMATCH`, `RECIPIENT_MISMATCH`, `ISS
 | `ISSUER_DOMAIN` | Trimmed and lower-cased | No |
 | `ISSUER_PRIVATE_KEY` | 32-byte hex, a valid secp256k1 key | Yes |
 | `RECIPIENT_LOOKUP_KEY` | At least 32 bytes, hex | Yes |
-| `UNSTOPPABLE_API_KEY` | Not empty | Yes |
-| `UNSTOPPABLE_API_URL` | HTTPS address, default `https://api.unstoppabledomains.com/resolve`. HTTP only for localhost, so tests can use a stub | No |
+| `UNS_ETHEREUM_RPC_URL`, `UNS_POLYGON_RPC_URL`, `UNS_BASE_RPC_URL` | HTTPS addresses, all required. HTTP only for localhost, so tests can use a stub. `.env.example` suggests free public endpoints | Yes, because an RPC address often holds a provider key |
 
 The first-key command reads only `DATABASE_URL`.
 
@@ -300,7 +312,7 @@ sequenceDiagram
   participant C as Caller
   participant H as REST controller
   participant I as Issue use case
-  participant R as IdentityResolver
+  participant R as IdentityResolver (three chains)
   participant S as Signer
   participant P as Postgres
   C->>H: POST /certificates
@@ -313,7 +325,7 @@ sequenceDiagram
   end
   I->>P: Read the active issuer identity
   Note over I: Settings differ, stop with ISSUER_CHANGED
-  I->>R: Reverse lookup, 5 s limit
+  I->>R: Does the address resolve to the domain? 5 s limit
   Note over I: No match or no answer, stop
   I->>P: Record the identity if none is active yet
   I->>S: Sign the document
@@ -340,15 +352,27 @@ flowchart TD
   E -- no --> X
   E -- yes --> F{"Domain and address are the active identity?"}
   F -- no --> X
-  F -- yes --> G{"Reverse lookup, 5 s limit"}
-  G -- "other domain or none" --> X
-  G -- "no answer" --> U["indeterminate"]
-  G -- "same domain" --> V["valid"]
+  F -- yes --> G{"Ask all three chains, 5 s limit"}
+  G -- "all answered, none with this domain" --> X
+  G -- "no match, and a chain is silent" --> U["indeterminate"]
+  G -- "any chain returns this domain" --> V["valid"]
 ```
 
-A known failure therefore wins over an outage (E01-REQ-40) and spends no Unstoppable Domains call. "Document matches its row" means that the id, domain, address and hash in the row equal those in the document, so a document copied to another row fails.
+A known failure therefore wins over an outage (E01-REQ-40) and spends no RPC call. "Document matches its row" means that the id, domain, address and hash in the row equal those in the document, so a document copied to another row fails.
 
-**Start-up.** The api checks its settings, does one reverse lookup, records the identity if it is the first proof, then listens. A failed lookup is logged and does not stop the start. The api keeps no "proven" flag in memory, because each issue request checks again.
+**Domain lookup.** The adapter asks the three registries at the same moment and stops at the first match.
+
+| Ethereum, Polygon and Base answer | Lookup | Issue | Verify |
+| --- | --- | --- | --- |
+| Any one returns the domain, whatever the others do | `match` | Goes on | `valid` |
+| All answer, none with the domain | `mismatch` | Refused as not proven | `invalid` |
+| None returns the domain, and one or more is silent | `unreachable` | Refused, retry later | `indeterminate` |
+
+An outage on a chain that does not hold the operator's domain therefore changes nothing for genuine certificates.
+
+A prototype of this rule gave the expected result in eight stubbed cases, and in four live ones that included a dead Base endpoint (2026-12-27).
+
+**Start-up.** The api checks its settings, asks each RPC endpoint for its chain id, does one domain lookup, records the identity if it is the first proof, then listens. A failed lookup is logged and does not stop the start. An endpoint that answers with the wrong chain id does stop it, as a bad setting. A silent one does not. The api keeps no "proven" flag in memory, because each issue request checks again.
 
 **First admin key.** The command reads for an admin key and inserts the new one in a single `SERIALIZABLE` transaction. If two runs collide, Postgres aborts one. That run retries once, finds the key and refuses.
 
@@ -366,23 +390,32 @@ A known failure therefore wins over an outage (E01-REQ-40) and spends no Unstopp
 - **Rule:** The api stores and hashes the title, description, name and identifier as received, without trimming or Unicode normalisation. Metadata is a JSON object, stored and hashed as RFC 8785 text. The api rejects U+0000 and unpaired surrogates in any text, because Postgres and UTF-8 cannot carry them. A character limit counts Unicode code points. The 16 KB limit counts the UTF-8 bytes of the canonical text. A required field that holds only white space counts as missing.
 - **Why:** The user chose canonical JSON on 2026-12-27. The package has its own small implementation, which gave the same output as the `canonicalize` package on test input.
 
-### AD-24 — Reverse lookup uses the Unstoppable Domains REST API [ADOPTED]
-- **Binds:** CAP-1, CAP-3; E03, E04, E07
-- **Prevents:** an ENS name accepted as an issuer domain, an open advisory next to the signing key, and an outage read as "no domain".
+### AD-24 — Domain lookup reads three registry contracts, with no API key [ADOPTED]
+- **Binds:** CAP-1, CAP-3, CAP-9; E03, E04, E05, E07, E09
+- **Prevents:** a setup that new operators cannot complete, and a silent chain read as "no domain".
 - **Rule:**
-  - The adapter sends `POST /reverse/query` with one address and the operator's key. It does not depend on `@unstoppabledomains/resolution`.
-  - One 5-second limit covers the whole call, including the body. There is no retry.
-  - `domain` needs status 200, a body that passes the zod schema, and exactly one item with `meta.reverse` true, a type other than `Ens`, and an owner equal to the address when an owner is present.
-  - `none` needs status 200, a body that passes the schema, and no item. Everything else is `unreachable`, including 401, 403, 404, 429 and 5xx.
+  - The resolver calls `reverseNameOf(address)` through viem on these contracts. The addresses are constants in `packages/credential`, not settings.
+
+    | Chain | Chain id | Unstoppable Domains registry |
+    | --- | --- | --- |
+    | Ethereum | 1 | `0x049aba7510f45BA5b64ea9E658E342F904DB358D` |
+    | Polygon | 137 | `0xa9a6A3626993D487d2Dbda3173cf58cA1a9D9e9f` |
+    | Base | 8453 | `0xF6c1b83977DE3dEffC476f5048A0a84d3375d498` |
+
+  - It asks all three at the same moment, at the latest block. One 5-second limit covers the whole lookup, and there is no retry.
+  - A chain has answered only if its endpoint reported the right chain id and the call returned a string. An empty string means "no domain on this chain". A revert, empty data, an RPC error or a timeout is no answer.
+  - Any match gives `match` at once. `mismatch` needs an answer from all three chains. Anything else is `unreachable`.
   - Domains are compared in lower case.
-  - [ASSUMPTION: an address with no reverse record gives an empty list. The live lookup in Prove my domain confirms it for one address with a record and one without, and saves both answers as test fixtures.]
-- **Why:** The user chose the REST API on 2026-12-27. The list call is used for a single address because its documentation limits it to Unstoppable Domains names. A wrong `none` would mark genuine certificates `invalid`, so every unclear answer counts as an outage.
+  - Logs name the chain and the kind of failure. They never hold the RPC address or viem's own message, because that message can contain the address and its key.
+  - The project does not use the Unstoppable Domains REST API, `@unstoppabledomains/resolution` or ENS.
+- **Why:** New operators cannot get the API key that the REST API needs, so this replaces the REST choice of earlier on 2026-12-27. An address can have one record on each chain, so a different name on one chain does not disprove the operator's domain on another. Asking every chain spares the operator from knowing which one holds their domain (`.u` is on Base). Cost: three RPC addresses to set, and trust in those providers. A provider that lies can change a result, so the operator chooses them.
+- **Limit:** Unstoppable Domains also lists 13 endings on Solana and one on Sonic. An operator cannot issue with a domain on those chains.
 
 ### AD-25 — Verify runs local checks before the lookup
 - **Binds:** CAP-3; E03, E04, E05
-- **Prevents:** anonymous traffic using up the operator's lookup quota on certificates that already failed.
+- **Prevents:** anonymous traffic using up the operator's RPC quota on certificates that already failed.
 - **Rule:** The verify use case checks the signature, the recipient data and the issuer pair first. It calls `IdentityResolver` only if all three pass. The api does not cache or store a verification result.
-- **Why:** A cold verify costs one database read and at most one outside call, which leaves almost the whole 3-second target (OKR-4, Good) to the lookup. The two metrics show which part is slow.
+- **Why:** A cold verify costs one database read and at most one lookup, which leaves almost the whole 3-second target (OKR-4, Good) to the lookup. The two metrics show which part is slow.
 
 ### AD-26 — Idempotency keys belong to the deployment
 - **Binds:** CAP-1; E02, E05, E07, E08, E11
@@ -405,13 +438,13 @@ A known failure therefore wins over an outage (E01-REQ-40) and spends no Unstopp
 
 | Item | How this design clears it |
 | --- | --- |
-| Cold verify (OKR-4): Passable 5 s, Good 3 s | One database read and one lookup (AD-25). The lookup time is not measured yet. If it alone exceeds 3 s at p95, Good is out of reach for a cold call, and the user decides whether to accept Passable |
+| Cold verify (OKR-4): Passable 5 s, Good 3 s | One database read and one lookup (AD-25). In an early test the slowest of 20 lookups took 1.2 s. A silent chain without a match takes the full 5 s, so an outage can miss Good. The reading that counts comes from the reference stack |
 | Key secrecy (INV-1) | `Signer` never returns the key. Setting errors name the setting, not the value |
 | Credential storage (INV-2) | `api_key` holds a SHA-256 hash and a prefix |
 | Authenticated issuance (INV-3) | The key check runs before validation, lookup and signing |
-| Issuer proof (INV-5) | Pair check, then live lookup (AD-24, AD-25) |
-| Standalone (INV-6) | The only outside call goes to Unstoppable Domains |
-| Unknown is not valid (INV-7) | Any unclear lookup answer is `unreachable` (AD-24) |
+| Issuer proof (INV-5) | Pair check, then live lookup on the chains (AD-24, AD-25) |
+| Standalone (INV-6) | The only outside calls go to the three RPC endpoints that the operator chose |
+| Unknown is not valid (INV-7) | Without a match, one silent chain makes the lookup `unreachable` (AD-24) |
 | Minimum disclosure (INV-10) | `contract.yaml` closes the verify response with `additionalProperties: false` |
 
 ## Stack
@@ -440,7 +473,9 @@ New or changed against the spine, checked in the npm registry on 2026-12-27. Eve
 | AD-2 | `packages/credential` also uses `uuid`, which has no dependencies. The package must validate the id from a file before it puts it in an address |
 | AD-13 | An idempotency key is unique per deployment (AD-26) |
 | Ports | Adds `CredentialScheme` and `UnitOfWork` |
-| Stack | The table above. Both scaffold assumptions are answered, except the live lookup |
+| AD-8 | Reverse lookup also uses viem, behind `IdentityResolver` |
+| AD-21 | The lookup reads three chains, and names when it counts as a match, a mismatch or an outage (AD-24) |
+| Stack | The table above. Both scaffold assumptions are answered |
 | Contract index | Credential format, REST API and verify response point to this design |
 
 **For other epics.**
@@ -448,19 +483,24 @@ New or changed against the spine, checked in the npm registry on 2026-12-27. Eve
 | Epic | What it must know |
 | --- | --- |
 | E02 | In E01 only the `admin` scope exists in practice, and it includes the others. E02 decides which scopes may issue and fetch a file |
-| E03 | Until its cache and rate limits exist, anonymous verify traffic can use up the operator's 20 lookups per second. Every certificate of one issuer needs the same lookup, so sharing one in-flight call would help |
-| E05 | The signed issue date is a calendar date, and the EAS field `issuedAt` is in seconds. E05 fixes the conversion |
-| E07 | At 20 lookups per second, 500 rows that each check the domain need at least 25 seconds. That fits the 2-minute target (OKR-5, Good). Its derived row keys must hold no recipient data and no hash of it (E01-REQ-30) |
-| E09 | Load tests of cold verify must stay below 20 requests per second, or they measure the provider's limit |
+| E03 | Until its cache and rate limits exist, anonymous verify traffic can use up the operator's RPC quota, at three calls each. Every certificate of one issuer needs the same lookup, so sharing one in-flight call would help |
+| E05 | `RPC_URL` stays the chain for attestations and is separate from the three lookup endpoints. The signed issue date is a calendar date, and the EAS field `issuedAt` is in seconds. E05 fixes the conversion |
+| E07 | If each of 500 rows checks the domain, a batch makes 1,500 RPC calls, which free endpoints may refuse. E07 decides whether a batch checks once. Its derived row keys must hold no recipient data and no hash of it (E01-REQ-30) |
+| E09 | The guide explains the three RPC endpoints and lists them as outbound hosts. A load test of cold verify must stay below the RPC provider's limit, or it measures that limit |
 | E11 | In E01 a missing recipient row gives `invalid`, because nothing can be erased yet. E11 changes it to "erased", and decides what a repeated idempotency key returns |
 
 **Left to the stories:** file and class layout, zod schemas, log field names, histogram buckets, English message texts, the CI workflow, and the Postgres image digest.
 
-**For Sofia:** add this document to the epic's companions, and close both open questions in [Issue a certificate](../tickets/story-issue-a-certificate.md). The format and the tables above answer them.
+**For Sofia:**
+
+- Add this document to the epic's companions.
+- [Issue a certificate](../tickets/story-issue-a-certificate.md): close both open questions. The format and the tables above answer them.
+- [Prove my domain](../tickets/story-prove-my-domain.md): replace the library check and the REST fallback with the registry lookup (AD-24). It needs no API key. A person supplies only a domain whose reverse record points to a test wallet. The TypeScript check is answered.
+- [Verify by id](../tickets/story-verify-by-id.md) and [Add online checks](../tickets/story-add-online-checks.md): add the case where one chain is silent and another matches.
 
 ## Open questions
 
 | Question | Who answers | Needed by |
 | --- | --- | --- |
-| What does the list call return for an address with no reverse record, and does a real `.u` name come back with `meta.reverse` true? | The user supplies a key, a domain and a wallet for the live lookup in Prove my domain | Before that story closes |
-| How long does the lookup take at p95? | Verify by id, from its early load test | Before that story closes |
+| Does the operator's own domain match through the registry on Base? | The user supplies a domain whose reverse record points to a test wallet, in Prove my domain | Before that story closes |
+| How long does the lookup take at p95 on the reference stack? | E09, with an early signal from Verify by id | The first release candidate |
