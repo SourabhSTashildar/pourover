@@ -6,7 +6,7 @@ parent: epic-sign-and-verify-one-credential
 covers: [E01-REQ-06, E01-REQ-12, E01-REQ-13, E01-REQ-14, E01-REQ-15, E01-REQ-16, E01-REQ-17, E01-REQ-18, E01-REQ-19, E01-REQ-20, E01-REQ-21, E01-REQ-22, E01-REQ-23, E01-REQ-24, E01-REQ-25, E01-REQ-26, E01-REQ-31, E01-REQ-32]
 okrs: []
 invariants: [INV-1, INV-3]
-context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml]
 after: [1, 2]
 refined: false
 hitl: false
@@ -52,6 +52,7 @@ An operator sends a title and a recipient, and gets back a certificate id and a 
 
 - Binding invariants: `INV-1` (Key secrecy), `INV-3` (Authenticated issuance)
 - Must not change: the key check from Get my first admin key still runs first.
+- Remove: the temporary not-implemented answer from Get my first admin key.
 - Must not change: a domain that is first proven by an issue request, not at start, is recorded as the active identity in the same way (E01-REQ-05).
 - Handoff: Verify by id and Validate a file offline read the credential format this story puts in `packages/credential`.
 - Not here: repeating a request, fetching the file again (Repeat a request safely), badge images and templates (epic-templates-and-single-issuance).
@@ -60,14 +61,14 @@ An operator sends a title and a recipient, and gets back a certificate id and a 
 
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
-| E01-REQ-06 | An active identity exists, then the configured domain or key changes | Every issue request is refused, and the recorded identity is unchanged | Integration test |
-| E01-REQ-12 | Title, recipient name and identifier all missing | One error that lists all three | Negative test |
-| E01-REQ-13 | Each limited field at its limit, then one over | Accepted at the limit, and every field over it is listed | Boundary test |
+| E01-REQ-06 | An active identity exists, then the configured domain or key changes | Every request that would sign is refused with `ISSUER_CHANGED`, and the recorded identity is unchanged | Integration test |
+| E01-REQ-12 | Title, recipient name and identifier missing, then holding only spaces | One error that lists all three | Negative test, one per case |
+| E01-REQ-13, AD-23 | Each limited field at its limit, then one over, with emoji in the text | Accepted at the limit, and every field over it is listed. Text counts code points, and metadata counts canonical UTF-8 bytes | Boundary test |
 | E01-REQ-14, E01-REQ-16 | Clock at 21:30 UTC, already the next day in India: no date, then the Indian date | The UTC date is used, and the Indian date is refused as future | Test with a fixed clock |
 | E01-REQ-15 | A past issue date | That date is in the signed document | API test |
-| E01-REQ-17 | A valid request, with the domain in a different letter case | The resolver is called once before the signer, and the domain matches | Test with recording fakes |
-| E01-REQ-18 | Resolver returns another domain, then no domain | Refused as not proven, with nothing signed or stored | Negative test |
-| E01-REQ-19 | Resolver is silent for 5 seconds, answers too many requests, or answers with a server error | Refused with a message to retry, with nothing signed or stored | Negative test, one per case |
+| E01-REQ-17 | A valid request, with the domain in another letter case, while one chain matches and another is silent | One lookup before the signer, and the certificate is issued | Test with recording fakes |
+| E01-REQ-18 | All three chains answer with another domain, then with no domain | `ISSUER_NOT_PROVEN`, with nothing signed or stored | Negative test, one per case |
+| E01-REQ-19 | No chain matches, and one is silent for 5 seconds, refuses for too many requests, or fails | `RESOLVER_UNAVAILABLE` with `Retry-After`, and nothing signed or stored | Negative test, one per case |
 | E01-REQ-20, E01-REQ-25 | A valid request | A certificate id and a credential file whose signature recovers the operator's address | API test |
 | E01-REQ-21 | Known name, identifier, metadata and salt | None of them is in the signed document | Unit test |
 | E01-REQ-22 | Two identical requests | Two certificates with different salts and commitments | Integration test |
@@ -77,6 +78,10 @@ An operator sends a title and a recipient, and gets back a certificate id and a 
 | E01-REQ-31 | Read the audit trail after issuing | One event with ids and no recipient data | Integration test |
 | E01-REQ-32, INV-1 | Successful, refused and failed requests with known values | No recipient data, salt, API key or signing key in any log line | Log search |
 | INV-3 | A complete, valid request with no key | Rejected, with no resolver call and no signature | API test |
+| AD-22 | The golden vector's input | The commitment, document hash and signature in the technical design, exactly | Permanent unit test |
+| AD-23 | A name with outer spaces, and metadata with its keys in another order | The name is stored and hashed as sent, and the metadata as canonical JSON | Integration test |
+| AD-23 | Text with U+0000 or an unpaired surrogate | Rejected, with the field listed | Negative test |
+| Contract | Every response of the issue call | It matches `contract.yaml` | Contract test |
 
 Verify: Send a valid issue request and get a certificate id and credential file signed by the test domain. Send one with a future date and get an error with nothing stored.
 
@@ -85,9 +90,10 @@ Verify: Send a valid issue request and get a certificate id and credential file 
 - parent — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/epic-sign-and-verify-one-credential.md`, section Requirements
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md`, sections Journeys and flows, Credential version 1, Cases
 - architecture — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, AD-2, AD-3, AD-5, AD-8, AD-12, AD-13, AD-21
+- technical design — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md`, AD-22, AD-23, AD-24, Credential format, Error catalogue, Data schema and migrations, Issue flow
+- contract — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml`
 
 ## Notes
 
 - Extra check (high risk): recover the signer of one issued file with a separate EIP-712 tool, so a mistake shared by our signing and checking code cannot hide.
-- Open question: What are the exact typed-data types, the signing domain values and the byte encoding of the commitment? The Epic PRD leaves them to the technical design. Owner: Winston's epic technical design if the user wants one, otherwise this story, before its first signature.
-- Open question: Which columns and indexes do the certificate, recipient and audit tables have? The spine defers them to this epic. Owner: the same.
+- Decision: 2026-12-27 — The technical design settles the credential format (AD-22, AD-23) and the tables. Both open questions are closed.

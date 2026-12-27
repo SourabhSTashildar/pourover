@@ -6,9 +6,9 @@ parent: epic-sign-and-verify-one-credential
 covers: [E01-REQ-49, E01-REQ-50, E01-REQ-51, E01-REQ-52, E01-REQ-53, E01-REQ-61]
 okrs: []
 invariants: []
-context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml]
 after: [3, 5]
-refined: true
+refined: false
 hitl: false
 risk: medium
 ---
@@ -23,7 +23,7 @@ A developer who receives a credential file can check it in their own code, with 
 
 **What it admits it did not check:** whether the issuer's domain is genuine and whether the certificate was revoked. It reports both as not checked, because a leaked key can sign a file that passes offline.
 
-**What it refuses to judge:** a newer credential version, or a file that is not a credential, returns an error and not a result.
+**What it refuses to judge:** a newer credential version, or a file that is not a credential, returns an error and not a result. So does an extra field among the signed or recipient details, because the signature would not cover it.
 
 **What helps a developer start:** a README with one working example, and two sample files, one valid and one altered. They use a test key and invented recipient data.
 
@@ -49,10 +49,13 @@ A developer who receives a credential file can check it in their own code, with 
 | E01-REQ-49 | Install the package alone in an empty project | It runs with no Nest app and no database | Package test in CI |
 | E01-REQ-50 | The altered sample, then a file with only the recipient name changed | `invalid` | Negative test, one per case |
 | E01-REQ-51 | Any offline validation | `revocationChecked: false` and `issuerChecked: false` | Package test |
-| E01-REQ-52 | A file with credential version 2 | An unsupported-version error with no result | Negative test |
-| E01-REQ-53 | Empty input, plain text, and JSON that is not a credential | A format error with no result | Negative test, one per case |
+| E01-REQ-52 | A file with credential version 2 and fields the package does not know | `CREDENTIAL_VERSION_UNSUPPORTED` with no result | Negative test |
+| E01-REQ-53 | Empty input, plain text, JSON that is not a credential, and a missing field | `CREDENTIAL_FORMAT_INVALID` with no result | Negative test, one per case |
 | E01-REQ-61 | The version 1 sample, kept as a permanent test file | `valid` in every later build | Regression test in CI |
 | Epic PRD, Developers adopt it | Read each error, and the first section of the README | Errors have a stable code and no recipient data. The README says what offline validation does not prove | Test and README review |
+| E01-REQ-53 | An unknown field inside `document`, then inside `recipient` | `CREDENTIAL_FORMAT_INVALID` with no result | Negative test, one per case |
+| Design, Credential file | An unknown field at the top level | It is ignored and never returned | Package test |
+| AD-23 | The sample with its metadata keys in another order | `valid` | Package test |
 
 Verify: With the network off, follow the package README on the sample file and read valid, with both online checks reported as not run. The altered sample reads invalid.
 
@@ -61,3 +64,5 @@ Verify: With the network off, follow the package README on the sample file and r
 - parent — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/epic-sign-and-verify-one-credential.md`, section Requirements
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md`, sections Journeys and flows, Credential version 1, Cases
 - architecture — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, AD-2, AD-3, AD-8
+- technical design — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md`, AD-22, AD-23, Credential format, Credential file, `packages/credential`
+- contract — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml`

@@ -6,7 +6,7 @@ covers: [CAP-1, CAP-3, CAP-9, CAP-10]
 okrs: [OKR-4]
 invariants: [INV-1, INV-2, INV-3, INV-5, INV-6, INV-7, INV-10]
 sources: [_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md]
-companions: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+companions: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: []
 refined: true
 risk: high
@@ -140,7 +140,7 @@ An operator with a domain and a wallet issues one off-chain certificate through 
 - The signing key never appears in logs, responses or the database, and the admin key is stored only as a hash (INV-1, INV-2).
 - The standalone package validates the credential file with no Nest app, no database and no network, and reports `revocationChecked: false` and `issuerChecked: false` (CAP-9).
 - The signed document on the certificate row holds a salted commitment and no personal data, and the row stores the domain and signing address it was issued with.
-- The scaffold settles whether TypeScript 7 works with the NestJS 12 tooling and whether the Unstoppable Domains library has a reverse lookup, and records the fallback if either fails.
+- The api proves a real domain by reading the Unstoppable Domains contracts, with no API key, and the scaffold passes its checks on both Node lines (CAP-1, INV-5).
 - A repeated issue request with the same idempotency key returns the first certificate and never issues a second one (CAP-1).
 - Verify records its total time and domain lookup time, and the early p95 reading is noted. The OKR-4 reading at Good (3 s) is taken on the reference stack from epic-self-host-stack-and-guide (CAP-3, OKR-4).
 
@@ -149,13 +149,15 @@ An operator with a domain and a wallet issues one off-chain certificate through 
 - Non-goal: Google sign-in, and creating, viewing or revoking keys beyond the first admin key; owner: epic-operator-access.
 - Non-goal: the public verify page, the proof-facts cache and rate-limit numbers; owner: epic-public-verify-page.
 - Non-goal: revocation and changes to the issuer identity list; owner: epic-revocation-and-past-issuer-identities. This epic only records the active identity.
-- Touch point: Unstoppable Domains resolution — reverse lookup behind the `IdentityResolver` port; owner: this epic.
+- Touch point: Unstoppable Domains registries on Ethereum, Polygon and Base — reverse lookup behind the `IdentityResolver` port, through the operator's own chain endpoints; owner: this epic.
 
 ## References
 
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md`, sections Requirements, Rules, Chunky story slice map
 - parent — `_bmad-output/initiative-self-hosted-certificate-issuer/initiative-self-hosted-certificate-issuer.md`, sections Capabilities and Done when
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer/prd-self-hosted-certificate-issuer.md`, section Epic map (E01)
+- technical design — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md`, AD-22 to AD-28, credential format, tables and flows
+- contract — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml`, the REST API
 - arch-spine — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, AD-1, AD-2, AD-3, AD-5, AD-8, AD-9, AD-10, AD-12, AD-13, AD-16, AD-17, AD-18, AD-21
 
 ## Notes
@@ -163,9 +165,8 @@ An operator with a domain and a wallet issues one off-chain certificate through 
 - Decision: 2026-12-25 — The operator signs a document that holds no personal data, only a salted fingerprint of it. The certificate record keeps that document and its signature from the first issuance, so the proof survives erasure (spine AD-2 and AD-3).
 - Decision: 2026-12-25 — Each certificate stores the domain and signing address it was issued with, and the issuer identity list starts with the active one (spine AD-21).
 - Decision: 2026-12-27 — This epic fixes the certificate state names `queued`, `issued` and `revoked`, and E04 and E05 reuse them. E01 uses only `issued` (user, Epic PRD).
-- Decision: 2026-12-27 — The credential's fields, limits and version rules are settled in the Epic PRD, section Credential version 1 (closes PRD OQ-6, user). Their types and encoding are a technical question held by the story Issue a certificate.
+- Decision: 2026-12-27 — The credential's fields, limits and version rules are settled in the Epic PRD, section Credential version 1 (closes PRD OQ-6, user). Their types and encoding are in the technical design (AD-22 and AD-23).
 - Decision: 2026-12-27 — The seven stories, their order and their coverage come unchanged from the Epic PRD's story map.
 - Decision: 2026-12-27 — The stories run one after another. Repeat a request safely comes before Verify by id because both change the api's error catalogue, migrations and published API description. Verify by id comes before Validate a file offline because both use the same signature and commitment checks in `packages/credential`.
-- Decision: 2026-12-27 — The user approved five stories: Get my first admin key, Repeat a request safely, Verify by id, Validate a file offline and Add online checks, with their assumptions. Issue a certificate waits for its encoding and table questions.
-- Decision: 2026-12-27 — The user withdrew the approval of Prove my domain until the spine settles the domain lookup.
-- Source conflict: The Epic PRD (Seams) and the spine (Stack) expect an Unstoppable Domains API key, with their REST API as the fallback. New operators apparently cannot get that key. The findings are in the story Prove my domain. Proposed: read the reverse record from the contracts through viem. Owner: Winston.
+- Decision: 2026-12-27 — The domain lookup reads the Unstoppable Domains contracts on three chains, with no API key (technical design, AD-24). This closes the conflict with the API key that the Epic PRD and spine once expected.
+- Decision: 2026-12-27 — The user approved five stories before the technical design. All seven are updated to match it, so all seven wait for approval again.
