@@ -8,7 +8,7 @@ okrs: []
 invariants: [INV-1, INV-6]
 context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
 after: []
-refined: true
+refined: false
 hitl: true
 risk: high
 ---
@@ -78,3 +78,7 @@ Verify: Start the api with a domain that points to the wallet and see one active
 
 - Extra check (high risk): run the secret search on the CI logs too, not only on the api's output.
 - Decision: 2026-12-27 — (user) This story pins by digest only the images it uses. Redis, Caddy and the release images are pinned by the epics that add them.
+- Unknown: How does the api look up a domain from an address, which chains does it check, and what does it do when one of them gives no answer? Owner: Winston, in the spine. Until then, the API key, the library check and the REST fallback in this story may be out of date.
+- Finding, 2026-12-27: Unstoppable Domains retired the Partner Dashboard that issued resolution API keys (it answers 410 Gone), and no replacement was found. Their REST reverse lookup still refuses calls without a key, and their guide says the resolution SDKs are no longer maintained.
+- Finding, 2026-12-27: Calling `reverseNameOf(address)` on their contracts needs no key. On Polygon it returned `jim-unstoppable.x` for the example wallet in their docs. On Base and Ethereum the contracts answered, but no match was tested. Unstoppable Domains lists `.u` on Base.
+- Finding, 2026-12-27: The contract addresses came from `uns-config.json` in `@unstoppabledomains/resolution` 9.3.3. The address in their docs fails, and their contract repository is no longer public, so the addresses need a second source.
