@@ -6,7 +6,7 @@ parent: epic-sign-and-verify-one-credential
 covers: [E01-REQ-07, E01-REQ-08, E01-REQ-09, E01-REQ-10, E01-REQ-11]
 okrs: []
 invariants: [INV-2, INV-3]
-context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml]
 after: [1]
 refined: false
 hitl: false
@@ -52,9 +52,10 @@ An operator runs one command on the server and gets the key that opens the api's
 | E01-REQ-08 | Search the output, logs and database after creation | The full key appears only in the command's own output | Integration test |
 | E01-REQ-09 | Run the command again | An error, and still one key | Negative test |
 | E01-REQ-10 | Read the audit trail | One event with the key's id and not the key | Integration test |
-| E01-REQ-11, INV-3 | Issue request with no key, a malformed key and an unknown key | Rejected with a problem response, with no resolver call and no signature | Negative test with recording fakes, one per case |
+| E01-REQ-11, INV-3 | Issue request with no key, a malformed key and an unknown key | The same `UNAUTHENTICATED` answer for all three, with no lookup and no signature | Negative test with recording fakes, one per case |
 | E01-REQ-11 | Issue request with the created key | It passes the key check | API test |
-| INV-2, AD-9 | Read the stored key row | A SHA-256 hash and a display prefix only | Integration test |
+| INV-2, AD-9 | Read the created key and its stored row | The key is `pvr_` and 32 random bytes in base64url. The row holds only its SHA-256 hash and first 12 characters | Integration test |
+| Design, Settings | Run the command with only `DATABASE_URL` set | It works, and needs no signing key | Integration test |
 
 Verify: Run the first-key command twice: the first run shows a key once and the second is refused. A protected call works only with that key.
 
@@ -63,8 +64,11 @@ Verify: Run the first-key command twice: the first run shows a key once and the 
 - parent — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/epic-sign-and-verify-one-credential.md`, section Requirements
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md`, sections Journeys and flows, Credential version 1, Cases
 - architecture — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, AD-9, AD-12, AD-13
+- technical design — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md`, Ports, Error catalogue, Data schema and migrations, First admin key
+- contract — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml`
 
 ## Notes
 
 - Extra check (high risk): run the command twice at the same moment, and confirm that only one key exists.
-- Assumption: The issue path exists in this story so that the key check can be proven. With a valid key it answers with a not-implemented error until the next story fills it in.
+- Decision: 2026-12-27 — The issue path exists in this story so that the key check can be proven. With a valid key it answers with a not-implemented error until Issue a certificate fills it in (user).
+- Assumption: That error is a temporary stand-in. It stays out of the error catalogue and `contract.yaml`, and Issue a certificate removes it.

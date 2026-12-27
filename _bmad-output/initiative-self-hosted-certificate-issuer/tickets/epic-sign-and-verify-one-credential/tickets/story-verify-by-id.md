@@ -6,7 +6,7 @@ parent: epic-sign-and-verify-one-credential
 covers: [E01-REQ-33, E01-REQ-34, E01-REQ-35, E01-REQ-36, E01-REQ-37, E01-REQ-38, E01-REQ-39, E01-REQ-40, E01-REQ-41, E01-REQ-42, E01-REQ-43, E01-REQ-44, E01-REQ-45, E01-REQ-46, E01-REQ-47, E01-REQ-48, E01-REQ-62, E01-REQ-63]
 okrs: [OKR-4]
 invariants: [INV-5, INV-7, INV-10]
-context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md]
+context: [_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md, _bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml]
 after: [3, 4]
 refined: false
 hitl: false
@@ -23,7 +23,7 @@ Anyone with a certificate id can ask who issued it and whether it is genuine, wi
 
 - `valid`: the signature, the recipient data and the issuer's domain all check out.
 - `invalid`: at least one of them definitely fails.
-- `indeterminate`: nothing failed, but the domain lookup gave no answer.
+- `indeterminate`: nothing failed, but no chain confirmed the domain and at least one gave no answer.
 
 **What the answer shows:** only the public fields, with the issue date and the recorded time side by side, so a backdated certificate is visible. It never shows the recipient's identifier or private metadata.
 
@@ -63,30 +63,33 @@ Anyone with a certificate id can ask who issued it and whether it is genuine, wi
 | Case / ID | Input / Condition | Expected Observable Output | Check Method |
 | --- | --- | --- | --- |
 | E01-REQ-33, E01-REQ-34 | An issued certificate, with no API key | `valid`, with the issuer's domain | API test |
-| E01-REQ-35 | The stored signature is altered, then the stored document | `invalid` | Negative test, one per case |
-| E01-REQ-36 | The stored recipient name is altered | `invalid` | Negative test |
+| E01-REQ-35 | The stored signature is altered, then the stored document, then a genuine document is copied to another certificate | `invalid` | Negative test, one per case |
+| E01-REQ-36 | The stored recipient name is altered, then the recipient record is missing | `invalid` | Negative test, one per case |
 | E01-REQ-37, INV-5 | The certificate's domain and address are not the active identity | `invalid` | Negative test |
-| E01-REQ-38, INV-5 | Resolver returns another domain, no domain, and the same domain in another letter case | `invalid`, `invalid`, `valid` | API test, one per case |
-| E01-REQ-39, INV-7 | Resolver is silent for 5 seconds, answers too many requests, or answers with a server error | `indeterminate`, never `valid` | Negative test, one per case |
-| E01-REQ-40 | Altered signature while the resolver is down | `invalid` | Negative test |
+| E01-REQ-38, INV-5 | All three chains answer with another domain, then with no domain | `invalid` | Negative test, one per case |
+| E01-REQ-34, AD-24 | One chain returns the domain in another letter case, while the other two are silent | `valid` | API test |
+| E01-REQ-39, INV-7 | No chain matches, and one is silent for 5 seconds, refuses for too many requests, or fails | `indeterminate`, never `valid` | Negative test, one per case |
+| E01-REQ-40, AD-25 | Altered signature while every chain is silent | `invalid`, with no lookup made | Negative test with a recording fake |
 | E01-REQ-41 | Each `invalid` and `indeterminate` case above | A fixed notice that names the check that failed or did not run | Checked in the same tests |
-| E01-REQ-42 | Read the response headers | `Cache-Control: no-cache` and an `ETag` | API test |
-| E01-REQ-43, INV-10 | A certificate with an identifier and private metadata | Only fields on the allow-list of spine AD-10 | Contract test that fails on any other field |
+| E01-REQ-42 | Read the headers, then ask again with the `ETag` | `Cache-Control: no-cache`, then `304` after every check has run again | API test |
+| E01-REQ-43, INV-10 | A certificate with an identifier and private metadata | Only the fields of the verify response in `contract.yaml` | Contract test that fails on any other field |
 | E01-REQ-44 | A certificate with a past issue date | The issue date and the recorded time are separate fields | API test |
 | E01-REQ-45 | A well-formed id that does not exist | A not-found error with no result | Negative test |
 | E01-REQ-46 | An id that is not a UUIDv7 | A request error with no result | Negative test |
 | E01-REQ-47 | Postgres is stopped | A service error with no result | Fault-injection test |
-| E01-REQ-48 | A credential file sent to the verify call | Refused, and nothing is stored | Negative test |
-| E01-REQ-62 (OKR-4) | Load test with no cache, on a development machine with the live resolver | The p95 is noted in the pull request. It is an early signal, not the OKR reading | Load test |
-| E01-REQ-63 (OKR-4) | Several verify requests | Total time and domain lookup time are separate metrics on the metrics endpoint | API test |
+| E01-REQ-48 | A credential file posted to the verify path | `METHOD_NOT_ALLOWED`, and nothing is stored | Negative test |
+| E01-REQ-62 (OKR-4) | Load test with no cache, on a development machine with live chain endpoints and below their limits | The p95 is noted in the pull request. It is an early signal, not the OKR reading | Load test |
+| E01-REQ-63 (OKR-4), AD-27 | Several verify requests | Total time and lookup time are separate metrics on `METRICS_PORT`, with no id, domain or address in a label. The public port does not serve them | API test |
 
-Verify: With no key, verify an issued certificate and read valid with the issuer's domain. Change its stored name and read invalid. Stop the resolver and read indeterminate for an unaltered one.
+Verify: With no key, verify an issued certificate and read valid with the issuer's domain. Change its stored name and read invalid. Cut off the three chain endpoints and read indeterminate for an unaltered one.
 
 ## References
 
 - parent — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/epic-sign-and-verify-one-credential.md`, section Requirements
 - prd — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md`, sections Journeys and flows, Credential version 1, Cases
 - architecture — `_bmad-output/initiative-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer/arch-spine-self-hosted-certificate-issuer.md`, AD-2, AD-4, AD-5, AD-10, AD-13, AD-21
+- technical design — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md`, AD-24, AD-25, AD-27, Error catalogue, Verify and Domain lookup flows
+- contract — `_bmad-output/initiative-self-hosted-certificate-issuer/tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml`
 
 ## Notes
 
