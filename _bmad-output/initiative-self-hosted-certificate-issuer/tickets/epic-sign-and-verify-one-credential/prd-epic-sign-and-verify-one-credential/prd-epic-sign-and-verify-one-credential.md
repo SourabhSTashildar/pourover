@@ -245,8 +245,8 @@ The user confirmed the limits on 2026-12-27. 320 characters fits the longest ema
 | Two identical requests with no idempotency key | Issues two certificates | — |
 | Two requests with the same idempotency key at the same moment | Issues one certificate and returns it to both | E01-REQ-28 |
 | An idempotency key used months ago | Still honoured. Keys do not expire, because E07 needs a re-upload to issue nothing twice | E01-REQ-28 |
-| Unstoppable Domains answers "too many requests" or a server error | Not a usable answer, so it counts as unreachable | E01-REQ-19, E01-REQ-39 |
-| Unstoppable Domains answers that the address has no domain | A definite answer, so the issuer check fails | E01-REQ-18, E01-REQ-38 |
+| A chain that the lookup asks answers "too many requests" or a server error, and no other chain returns the domain | Not a usable answer, so the lookup counts as unreachable | E01-REQ-19, E01-REQ-39 |
+| Ethereum, Polygon and Base all answer that the address has no domain, or another one | A definite answer, so the issuer check fails | E01-REQ-18, E01-REQ-38 |
 | Domain and wallet match, but in different letter case | Treated as the same | E01-REQ-17, E01-REQ-38 |
 | Identifier written as ` Maya@Example.com ` | Stored as typed. The lookup hash uses the trimmed, lower-case form, so E11 can find it | E01-REQ-24 |
 | Operator in India issues at 03:00 local time | "Today" is the UTC date, so the default is the day before, and the local date is refused as future | E01-REQ-14, E01-REQ-16 |
@@ -274,7 +274,7 @@ E01 has no cache, so every verify request here is a cold one.
 
 | Other side | Needs or offers | Owner | When unavailable |
 | --- | --- | --- | --- |
-| Unstoppable Domains resolution | Needs reverse lookup of the signing address, with the operator's own API key | Unstoppable Domains | Issue is refused, verify reports `indeterminate` |
+| Unstoppable Domains registries on Ethereum, Polygon and Base | Needs reverse lookup of the signing address, through the operator's own RPC endpoints and with no Unstoppable Domains API key | Unstoppable Domains, and the operator's RPC providers | Issue is refused, verify reports `indeterminate` |
 | Postgres | Needs storage for certificates, recipients, keys, identities and audit events | The operator | Issue and verify return a service error |
 | E02 Operator access | Offers the first admin key and the API key check | E01 | — |
 | E03 Public verify page | Offers the verify response and its three results | E01 | — |
@@ -336,7 +336,7 @@ Build in this order. The first story settles the two riskiest unknowns before an
 
 | Story | Outcome | Delivers |
 | --- | --- | --- |
-| **S1 — Prove my domain** | An operator starts the api with their settings, and the api records their domain as proven or says why it is not. The story also sets up the monorepo and CI, and settles whether TypeScript 7 works with NestJS 12 and whether the Unstoppable Domains library has a reverse lookup, with the fallback recorded if either fails | E01-UJ-1 beat 1 |
+| **S1 — Prove my domain** | An operator starts the api with their settings, and the api records their domain as proven or says why it is not. The story also sets up the monorepo and CI, and proves the domain lookup against a real domain | E01-UJ-1 beat 1 |
 | **S2 — Get my first admin key** | An operator creates one admin key, sees it once, and only that key opens protected calls | E01-UJ-1 beat 2 |
 | **S3 — Issue a certificate** | An operator issues one certificate with a valid request and gets the credential file, and a bad request signs nothing | E01-UJ-1 beats 3 to 5 |
 | **S4 — Repeat a request safely** | An operator who loses a response or a file gets the same certificate back, never a second one | E01-UJ-1 resolution |

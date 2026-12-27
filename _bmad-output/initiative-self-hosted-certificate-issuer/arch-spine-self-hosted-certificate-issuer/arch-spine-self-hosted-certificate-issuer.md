@@ -2,7 +2,7 @@
 title: "Architecture Spine: Self-hosted open source certificate issuer (MVP)"
 template: arch-spine
 label: "Architecture Spine"
-version: 1.3.0
+version: 1.4.0
 status: final
 created: 2026-12-20
 updated: 2026-12-27
@@ -76,7 +76,7 @@ flowchart TD
 
 *Arrows mean "depends on". Infrastructure implements the ports that the application layer declares.*
 
-**Ports** (each has a fake for unit tests): `Signer`, `ChainClient`, `IdentityResolver`, `Clock`, `IdGenerator`, `Authenticator`, `Cache`, `Notifier`, and one repository port per aggregate.
+**Ports** (each has a fake for unit tests): `Signer`, `ChainClient`, `IdentityResolver`, `Clock`, `IdGenerator`, `Authenticator`, `Cache`, `Notifier`, `CredentialScheme`, `UnitOfWork`, and one repository port per aggregate.
 
 **Bounded contexts inside `apps/api`:** `credentials` (issue, verify, revoke), `identity` (issuer identity and reverse resolution), `relayer` (on-chain submission), `access` (API keys and sessions), `templates`.
 
@@ -127,7 +127,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
     | Personal part | Name, identifier, metadata and salt, which together reproduce the commitment | `recipient` row |
 
   - The credential file is both parts plus the signature. The api assembles it for the operator, and never accepts or stores one sent back to it.
-  - A `packages/credential` library (viem only, no Nest, no database) validates a file offline: the signature covers the signed document, and the personal part reproduces the commitment.
+  - A `packages/credential` library (viem as its only chain library, plus `uuid`, with no Nest and no database) validates a file offline: the signature covers the signed document, and the personal part reproduces the commitment.
   - Revocation and issuer checks are optional online steps. Without them the library reports `revocationChecked: false` and `issuerChecked: false`, because a leaked key can sign a file that passes offline.
   - An online check by certificate id also compares the document hash with the one in the verify response, so a forged file cannot borrow a genuine id.
 - **Why:** Pipelines and serverless verifiers can adopt it. The database becomes an index. The issuer itself is not promised serverless. Signing a commitment instead of the name keeps the signature fully checkable after erasure (AD-19). The exact field list and version rules are in the [E01 Epic PRD](../tickets/epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential/prd-epic-sign-and-verify-one-credential.md#credential-version-1), within this split (the optional description is a user decision, 2026-12-27).
@@ -172,7 +172,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-8 — viem is the only chain library [ADOPTED]
 - **Binds:** CAP-1, CAP-2, CAP-3
 - **Prevents:** two web3 stacks and a larger supply-chain surface.
-- **Rule:** All signing, contract calls and ABI encoding use viem behind `ChainClient`. The runtime does not depend on `@ethereum-attestation-service/eas-sdk`. A small EAS ABI wrapper is ours.
+- **Rule:** All signing, contract calls and ABI encoding use viem behind `ChainClient`. The reverse lookup also uses viem, behind `IdentityResolver` (AD-21). The runtime does not depend on `@ethereum-attestation-service/eas-sdk`. A small EAS ABI wrapper is ours.
 - **Why:** Verified: eas-sdk 2.10.0 depends on both ethers ^6.13.2 and viem ^2.19.2. Cost: we maintain schema encoding and the ABI wrapper.
 
 ### AD-9 — Operator access: Google login for people, API keys for programs
@@ -189,9 +189,9 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 
 ### AD-10 — Public read surface: minimum disclosure and bounded cost
 - **Binds:** CAP-3
-- **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC or Unstoppable Domains calls from anonymous traffic.
+- **Prevents:** leaking `recipient_identifier` or private metadata, and unbounded RPC calls from anonymous traffic.
 - **Rule:** The public DTO is an explicit allow-list: verification result, certificate id, title, description, recipient name, public metadata, issue date, status, issuer domain and address, issuer identity status with its trusted-until time, recorded time, proof (signed document, its hash, signature, and the attestation reference if on-chain), and fixed notices. A contract test fails if any other field appears. Metadata is split into `public` and `private`, with `private` the default. The verify path splits each result in two. The proof facts (signature check, attestation lookup, reverse resolution by address) are cached in Redis with cache-aside and a TTL, and are purged on erase. Reverse resolution can change, so its TTL bounds how long a stale match lasts, and any issuer identity change purges it. The status (revoked or not), the existence of the certificate, the recipient name, the public metadata and the issuer identity's status (AD-21) are never cached: each request reads them live from Postgres (AD-4, AD-19). Not-found results and `indeterminate` results are not cached either. Verify responses carry `Cache-Control: no-cache` with an `ETag`, so every client and CDN revalidates against the origin. The Next.js verify page renders dynamically and fetches status with caching off. The endpoint is rate limited per client.
-- **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost an RPC call and a rate-limited Unstoppable Domains call, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
+- **Why:** Instant revocation (AD-4) rules out any cached status. Each cache miss on the proof facts can cost several RPC calls against the operator's quota, so those stay cached. A conditional request answered with `304` stays cheap. CDN caching is limited to static assets and badge images, and the CDN and proxy must bypass caching for `/api/v1/certificates/*/verify` and `/verify/*`.
 
 ### AD-11 — Two Redis instances
 - **Binds:** CAP-2, CAP-3
@@ -208,7 +208,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 ### AD-13 — HTTP and API conventions
 - **Binds:** all
 - **Prevents:** inconsistent errors and endpoints across stories.
-- **Rule:** Express is the Nest HTTP adapter, and Express types stay in `presentation/http`. Paths use `/api/v1`. Errors are RFC 9457 `application/problem+json` with a stable `code`. Error codes and English messages are constants in one catalogue, never string literals at throw sites. Issue endpoints honour an `Idempotency-Key` header. On-chain issuance returns `202` with a `Location` header to a status resource. Lists use cursor pagination, and rate limits return `429` with `Retry-After`. OpenAPI is generated, and a snapshot diff in CI flags breaking changes. Compression happens at the reverse proxy, with an app-level toggle.
+- **Rule:** Express is the Nest HTTP adapter, and Express types stay in `presentation/http`. Paths use `/api/v1`. Errors are RFC 9457 `application/problem+json` with a stable `code`. Error codes and English messages are constants in one catalogue, never string literals at throw sites. Issue endpoints honour an `Idempotency-Key` header, unique across the deployment ([E01 design](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md), AD-26). On-chain issuance returns `202` with a `Location` header to a status resource. Lists use cursor pagination, and rate limits return `429` with `Retry-After`. OpenAPI is generated, and a snapshot diff in CI flags breaking changes. Compression happens at the reverse proxy, with an app-level toggle.
 - **Why:** Express is Nest's default and the MCP SDK's Streamable HTTP transport takes Node request and response objects. Throughput is not the limit here, because chain and signing latency dominate.
 
 ### AD-14 — Process and container topology [ADOPTED]
@@ -275,7 +275,7 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 - **Rule** (user decision, 2026-12-25):
   - **History:** the `identity` context keeps a list of issuer identities. Each entry is a domain and signing address pair, when reverse resolution proved it, its status (`active`, `retired`, `compromised`) and a trusted-until time. At most one is active. The list never holds a private key.
   - **On the certificate:** each certificate stores the domain and signing address it was issued with, and is checked against that entry, not against the current configuration.
-  - **Active entry:** checked by live reverse resolution. A mismatch is `invalid`, and an unreachable resolver is `indeterminate` (INV-7).
+  - **Active entry:** checked by live reverse resolution. The lookup reads the Unstoppable Domains registry contracts on Ethereum, Polygon and Base, with no API key. A match on any chain passes. A mismatch needs an answer from all three and is `invalid`. No match with a silent chain means the resolver is unreachable, which is `indeterminate` (INV-7). Addresses and rules are in the [E01 design](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md), AD-24.
   - **Past entry:** not looked up live. The certificate passes only if its recorded time is before the entry's trusted-until time.
   - **Recorded time:** the database time at issuance for an off-chain certificate, and the EAS attestation time for an on-chain one. The issue date in the signed document is never used for this check.
   - **Changes:** two CLI commands retire an identity or mark it compromised. Each appends an audit event and purges cached reverse resolution. The trusted-until time is the moment of change for a retired identity, and the earliest possible leak for a compromised one. It can later move earlier, never later. Marking a key compromised applies to every entry with that address.
@@ -315,32 +315,34 @@ The system embeds no model. It exposes an MCP server, so external AI agents are 
 
 ## Stack
 
-Verified against the npm registry and the Node.js download index on 2026-12-20.
+Verified against the npm registry and the Node.js download index on 2026-12-20. Rows changed by the [E01 design](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md) were verified on 2026-12-27.
 
 | Name | Version |
 | --- | --- |
 | Node.js | `>=24.24.0 <25 \|\| >=26.15.1` (24.24.0 and 26.15.1 both exist) |
-| NestJS (`@nestjs/core`, `@nestjs/platform-express`) | 12.7.3 |
-| `@nestjs/swagger` | 12.1.3 |
-| `@nestjs/typeorm` / `typeorm` | 12.0.3 / 1.1.4 |
+| NestJS (`@nestjs/core`, `@nestjs/common`, `@nestjs/platform-express`, `@nestjs/testing`) | 12.7.6 |
+| `@nestjs/cli` | 12.1.0 |
+| `@nestjs/swagger` | 12.2.0 |
+| `@nestjs/typeorm` / `typeorm` | 12.0.4 / 1.1.4 |
 | `@nestjs/bullmq` / `bullmq` | 12.0.2 / 6.9.0 |
 | `ioredis` | 6.2.0 |
 | `express` | 5.3.0 |
-| `viem` | 2.58.14 |
-| `@unstoppabledomains/resolution` | 9.3.3 |
+| `viem` | 2.58.15 |
 | `@modelcontextprotocol/sdk` | 1.32.3 |
 | `node-pg-migrate` / `pg` | 9.0.1 / 8.23.1 |
 | `uuid` | 14.0.3 |
 | `zod` | 4.6.7 |
 | `openid-client` (Google OAuth/OIDC) | 6.9.1 |
 | `pino` | 10.4.0 |
+| `prom-client` | 15.1.3 |
 | `next` | 16.5.3 |
-| `jest` | 30.5.2 |
+| `jest` / `ts-jest` | 30.5.2 / 29.4.16 |
+| `typescript-eslint` | 8.77.0 |
 | `@playwright/test` / `playwright-bdd` | 1.66.1 / 10.0.0 |
 | `dependency-cruiser` | 18.9.1 |
-| `typescript` | 7.1.2 [ASSUMPTION: Nest 12 tooling and ts-jest work with TypeScript 7; confirm in the scaffold story and fall back to the newest older line if not] |
+| `typescript` | 6.0.3. TypeScript 7 is outside the supported range of `ts-jest` and `typescript-eslint` (E01 design, AD-28) |
 
-Not pinned here: PostgreSQL major, the Redis or Valkey image, the Caddy image, and Docker base images. The scaffold story pins them by digest. [ASSUMPTION: `@unstoppabledomains/resolution` exposes a reverse lookup; verify in the first identity story, and fall back to the Unstoppable Domains REST API behind `IdentityResolver`.]
+Not pinned here: PostgreSQL major, the Redis or Valkey image, the Caddy image, and Docker base images. The scaffold story pins them by digest. Reverse lookup needs no library beyond viem. The project does not use `@unstoppabledomains/resolution` or the Unstoppable Domains REST API, whose keys new operators cannot get (E01 design, AD-24).
 
 ## Structural seed and operations
 
@@ -359,7 +361,7 @@ flowchart LR
   R --> PG
   R --> CH["EVM chain with EAS"]
   A --> CH
-  A --> UD["Unstoppable Domains resolution"]
+  A --> UD["Unstoppable Domains registries on Ethereum, Polygon and Base"]
   M["migrator: one-shot job"] --> PG
 ```
 
@@ -402,15 +404,15 @@ erDiagram
 
 ## Contract index
 
-The ticket is not sliced, so owners are capabilities. Paths are planned, not yet created.
+Owners are capabilities. Paths are planned, not yet created, except where a row links to a design.
 
 | Contract | Status | Owning capability | Planned path |
 | --- | --- | --- | --- |
-| Credential document and EIP-712 typed data | Stubbed | CAP-1 | `packages/credential/` |
+| Credential document and EIP-712 typed data | [Designed in E01](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md#credential-format-version-1) | CAP-1 | `packages/credential/` |
 | EAS schema (fields fixed in AD-3) | Stubbed | CAP-2 | `deploy/eas-schema.md` |
-| REST API (OpenAPI) | Stubbed | CAP-1, CAP-2, CAP-3, CAP-4 | `apps/api/openapi.json` |
+| REST API (OpenAPI) | E01 paths in [contract.yaml](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml), the rest stubbed | CAP-1, CAP-2, CAP-3, CAP-4 | `apps/api/openapi.json` |
 | MCP tool definitions | Stubbed | CAP-5 | `apps/api/src/presentation/mcp/` |
-| Verify response DTO | Stubbed | CAP-3 | `apps/api/src/presentation/http/` |
+| Verify response DTO | [contract.yaml](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/contract.yaml), `VerifyResponse` | CAP-3 | `apps/api/src/presentation/http/` |
 | Configuration environment | Stubbed | CAP-6 | `.env.example` |
 | Bulk CSV format | Stubbed | CAP-4 | `docs/bulk-csv.md` |
 | Alert webhook payload | Stubbed | CAP-2 | `docs/alerts.md` |
@@ -436,7 +438,7 @@ The ticket is not sliced, so owners are capabilities. Paths are planned, not yet
 
 | Decision | Owner | Revisit when |
 | --- | --- | --- |
-| Table columns and index lists | CAP-1, CAP-2 epics | the epic is sliced |
+| Table columns and index lists for on-chain attempts (E01 tables are [designed](../tickets/epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential/arch-epic-sign-and-verify-one-credential.md#data-schema-and-migrations)) | CAP-2 epic | the epic is sliced |
 | Attestation confirmation depth per chain | CAP-2 epic | the relayer story |
 | API key scope matrix, CSRF details and Google callback and session lifetimes | CAP-4 epic | the dashboard login story |
 | Rate-limit numbers and TTLs for the cached proof facts | CAP-3 epic | the verify story |
