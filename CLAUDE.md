@@ -77,12 +77,12 @@ Versions are verified in the spine's Stack section. A starting point:
 
 ```bash
 nest new apps/api
-npm install @nestjs/typeorm typeorm pg @nestjs/bullmq bullmq ioredis viem @unstoppabledomains/resolution @modelcontextprotocol/sdk openid-client uuid zod pino
+npm install @nestjs/typeorm typeorm pg @nestjs/bullmq bullmq ioredis viem @modelcontextprotocol/sdk openid-client uuid zod pino
 npm install --save-dev node-pg-migrate dependency-cruiser
 ```
 
-The first stories must confirm TypeScript 7 works with the NestJS 12 tooling, that the Unstoppable Domains library has a reverse lookup, and that delegated attestations work on Base and Polygon.
+Use TypeScript 6.0.x and ES modules throughout, because the lint and test tools do not support TypeScript 7 yet. Reverse lookup reads the Unstoppable Domains registry contracts on Ethereum, Polygon and Base through viem, with no API key. Do not add `@unstoppabledomains/resolution` or call their REST API. The E01 technical design (`arch-epic-sign-and-verify-one-credential.md` in the epic folder) holds the credential format, tables and API contract. The first stories must confirm the lookup against a real domain, and that delegated attestations work on Base and Polygon.
 
 ## Configuration
 
-Environment variables are listed in `PROJECT_PLAN.md` section 5 (names are proposals, until `.env.example` replaces them). They cover the database and migrator roles, the two Redis URLs, session and lookup secrets, the issuer domain and keys, chain settings (`RPC_URL`, `CHAIN_ID`, `EAS_CONTRACT_ADDRESS`, `EAS_SCHEMA_UID`), `UNSTOPPABLE_API_KEY`, Google sign-in settings, the alert webhook and the bulk CSV limits. Configuration is validated with zod at boot, and the app stops if it is invalid.
+Environment variables are listed in `PROJECT_PLAN.md` section 5 (names are proposals, until `.env.example` replaces them). They cover the database and migrator roles, the two Redis URLs, session and lookup secrets, the issuer domain and keys, chain settings (`RPC_URL`, `CHAIN_ID`, `EAS_CONTRACT_ADDRESS`, `EAS_SCHEMA_UID`), the three lookup endpoints that replace `UNSTOPPABLE_API_KEY` (`UNS_ETHEREUM_RPC_URL`, `UNS_POLYGON_RPC_URL`, `UNS_BASE_RPC_URL`), Google sign-in settings, the alert webhook and the bulk CSV limits. Configuration is validated with zod at boot, and the app stops if it is invalid.
